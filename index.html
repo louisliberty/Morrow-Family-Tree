@@ -61,8 +61,8 @@ textarea{width:100%;height:90px;font:14px monospace}
 <main id="main" tabindex="-1"><div id="chart"></div><div id="list"></div></main>
 <div id="bar" role="status" hidden></div>
 <dialog id="dlg" tabindex="-1"></dialog>
-<script>
-'use strict';
+<script type="module">
+/* A module keeps these names private, so they cannot replace browser functions such as window.open, which Google sign-in needs. */
 const FB='https://www.gstatic.com/firebasejs/13.5.1/';
 /* These values identify the project and are meant to be public. The Firestore rules (see firestore.rules) decide who can change what. */
 const CONFIG={apiKey:'AIzaSyCTiFz222I_BrrUBWczOMLJ-Wa_CIaeQfU',authDomain:'morrow-family-tree.firebaseapp.com',projectId:'morrow-family-tree',storageBucket:'morrow-family-tree.firebasestorage.app',messagingSenderId:'1092458801974',appId:'1:1092458801974:web:f5472e485ff158a130e197'};
