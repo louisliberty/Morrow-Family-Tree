@@ -126,12 +126,12 @@ function draw(ch){
 function setZoom(z){zoom=Math.min(1.6,Math.max(.12,z));Object.assign($('chart').style,{width:size[0]+'px',height:size[1]+'px',zoom})}
 const fit=()=>{setZoom(Math.min(1,($('main').clientWidth-4)/size[0]))};
 function center(id){const e=document.querySelector(`[data-id="${id}"]`);e?.scrollIntoView({block:'center',inline:'center'});return e}
-/* Whole names rank first, then names that start with the search. Letters inside a name count only if nothing else matches. */
+/* Whole names rank first, then names that start with the search. Names with those letters elsewhere come last. */
 const norm=t=>' '+t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
 let hits=[],cur=0;
 function mark(){const q=norm($('find').value).trim(),all=[...document.querySelectorAll('.p')],txt=e=>norm([...e.childNodes].map(n=>n.textContent).join(' '));
   const whole=q?all.filter(e=>txt(e).includes(' '+q+' ')):[],start=q?all.filter(e=>txt(e).includes(' '+q)&&!whole.includes(e)):[];
-  hits=[...whole,...start];if(q&&!hits.length)hits=all.filter(e=>txt(e).includes(q));
+  hits=[...whole,...start];if(q)hits.push(...all.filter(e=>!hits.includes(e)&&txt(e).includes(q)));
   if(cur>=hits.length)cur=0;
   all.forEach(e=>{e.classList.toggle('hit',hits.includes(e));e.classList.toggle('now',e===hits[cur])});
   const b=$('next');b.hidden=!q;b.disabled=hits.length<2;b.textContent=hits.length?`${cur+1} of ${hits.length}`+(hits.length>1?' ›':''):'No match';
