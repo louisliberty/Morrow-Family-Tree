@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'YOUR_EMAIL_HERE';
+    }
+    match /tree/main {
+      allow read: if true;
+      allow create, update: if isOwner();
+    }
+    match /history/{id} {
+      allow read, create: if isOwner();
+    }
+    match /requests/{id} {
+      allow read, delete: if isOwner();
+      allow create: if request.resource.data.keys().hasOnly(['from', 'ops', 'at'])
+        && request.resource.data.keys().hasAll(['from', 'ops', 'at'])
+        && request.resource.data.from is string
+        && request.resource.data.from.size() <= 80
+        && request.resource.data.ops is string
+        && request.resource.data.ops.size() <= 20000
+        && request.resource.data.at == request.time;
+    }
+  }
+}

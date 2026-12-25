@@ -39,6 +39,9 @@ dialog{border:0;border-radius:16px;padding:24px;width:min(480px,calc(100vw - 24p
 dialog::backdrop{background:#0f231bb0}
 dialog:focus{outline:0}dialog p{margin:8px 0}.about p{margin:4px 0}.about{margin:8px 0 4px}dialog h2{padding-right:48px;overflow-wrap:anywhere}
 .x{position:absolute;top:14px;right:14px;width:44px;padding:0;font-size:26px;line-height:1;border-color:transparent}
+main .p.req{outline:4px solid #d0181b;outline-offset:1px}main .p.req::after{content:'!';position:absolute;top:-15px;right:-13px;width:26px;height:26px;border-radius:13px;background:#d0181b;color:#fff;font-size:18px;line-height:26px;text-align:center}main .row .p.req{position:relative}main .row .p.req::after{top:7px;right:10px}
+.note{border:2px solid #d0181b;border-radius:12px;padding:10px 14px 14px;margin:14px 0;background:#fff5f4}.note .btns{margin-top:10px}.note ul{margin:4px 0}.past{border-top:1px solid var(--line);padding:10px 0}
+button:disabled{opacity:.6;cursor:default}#auth{font-weight:500}
 .kids{display:grid;gap:8px}.wide{width:100%;margin-top:20px;min-height:50px}.wide:disabled{background:#e3e9e6;border-color:#e3e9e6;color:#5a6b63;cursor:default}
 .plain{border-color:transparent;background:none;padding:6px 0;margin-top:6px}.plain.bad{border-color:transparent;font-weight:500;display:block;margin:10px auto 0}.err{color:#9a2a12}
 input::placeholder{color:#64756d;opacity:1} .soft{color:var(--soft)} label{display:block;margin:14px 0 4px;font-weight:700}
@@ -53,18 +56,20 @@ textarea{width:100%;height:90px;font:14px monospace}
 <header><h1>The Morrow Family Tree</h1>
 <div class="tools"><input id="find" type="search" placeholder="Find a name" aria-label="Find a name">
 <button id="next" hidden></button><button id="vChart">Chart</button><button id="vList">List</button>
-<span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span></div></header>
+<span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span><button id="auth" hidden>Owner sign in</button></div></header>
 <main id="main" tabindex="-1"><div id="chart"></div><div id="list"></div></main>
 <div id="bar" role="status" hidden></div>
 <dialog id="dlg" tabindex="-1"></dialog>
 <script>
 'use strict';
-const REPO='louisliberty/Morrow-Family-Tree', BRANCH='main';
+const FB='https://www.gstatic.com/firebasejs/13.5.1/';
+/* These values identify the project and are meant to be public. The Firestore rules (see firestore.rules) decide who can change what. */
+const CONFIG={apiKey:'AIzaSyCTiFz222I_BrrUBWczOMLJ-Wa_CIaeQfU',authDomain:'morrow-family-tree.firebaseapp.com',projectId:'morrow-family-tree',storageBucket:'morrow-family-tree.firebasestorage.app',messagingSenderId:'1092458801974',appId:'1:1092458801974:web:f5472e485ff158a130e197'};
 const COLORS=[['#8A4B1F','#F6E3D3'],['#1F5F8A','#D8E8F3'],['#7A3E6E','#F0DDEB'],['#1F5C46','#D7EADF'],['#9A3412','#FBDDD0'],['#4A4E8C','#E0E1F3'],['#6B5A12','#EFE8C6']];
 const $=s=>document.getElementById(s),KEY='morrow-draft';
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const k in props)k.startsWith('aria')||k==='for'?e.setAttribute(k,props[k]):e[k]=props[k];e.append(...kids);return e};
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
-let base,tree,ops=[],review=null,view=innerWidth<700?'list':'chart',zoom=1,folded=new Set();
+let base,tree,seed,ops=[],review=null,owner=false,live=false,F=null,db,auth,requests=[],reqAt=new Map(),view=innerWidth<700?'list':'chart',zoom=1,folded=new Set();
 const clean=s=>String(s??'').replace(/\s+/g,' ').trim().slice(0,80);
 const copy=o=>JSON.parse(JSON.stringify(o));
 function walk(n,fn,parent=null,depth=0,branch=-1){fn(n,parent,depth,branch);(n.children||[]).forEach((c,i)=>walk(c,fn,n,depth+1,depth?branch:i))}
@@ -82,21 +87,27 @@ function apply(b,list){
   return{t,done,skipped}}
 function parseLink(){const m=location.hash.match(/^#review=([\w-]+)$/);if(!m)return null;
   try{const d=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-    if(!Array.isArray(d.ops))return null;
-    return{from:clean(d.from),ops:d.ops.slice(0,200).filter(o=>o&&/^[\w-]{1,24}$/.test(o.id))}}catch{return null}}
-function makeLink(from){const b=new TextEncoder().encode(JSON.stringify({from,ops}));let s='';b.forEach(x=>s+=String.fromCharCode(x));
-  return location.href.split('#')[0]+'#review='+btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+    return{from:clean(d.from),ops:safeOps(d.ops)}}catch{return null}}
+const okId=x=>typeof x==='string'&&/^[\w-]{1,24}$/.test(x);
+function safeOps(a){if(!Array.isArray(a))throw 0;return a.slice(0,200).filter(o=>o&&okId(o.id)&&(o.t!=='add'||okId(o.to)))}
 
 function refresh(){
-  const r=apply(base,review?review.ops:ops);tree=r.t;
-  if(!review){ops=r.done.map(d=>d.o);store.set(ops)} else review.result=r;
-  const changed=new Set(r.done.map(d=>d.o.t==='del'?'':d.o.id));
-  draw(changed);bar(r)}
-function bar(r){const b=$('bar');b.replaceChildren();b.hidden=!review&&!ops.length;if(b.hidden)return;
-  if(review){b.append(el('p',{},`Previewing ${r.done.length} suggested change${r.done.length===1?'':'s'}${review.from?' from '+review.from:''}.`),
-    el('button',{className:'main',onclick:reviewDialog},'Review'),el('button',{onclick:()=>{history.replaceState(null,'',location.pathname);review=null;refresh()}},'Close preview'))}
-  else b.append(el('p',{},`${ops.length} change${ops.length>1?'s':''} saved on this device. Send ${ops.length>1?'them':'it'} for approval to update the family tree.`),
-    el('button',{className:'main',onclick:sendDialog},'Send for approval'),el('button',{onclick:()=>{ops.pop();refresh()}},'Undo last'))}
+  const r=apply(base,review?review.ops:owner?[]:ops);tree=r.t;
+  if(review)review.result=r;else if(!owner&&live){ops=r.done.map(d=>d.o);store.set(ops)}
+  mapRequests();draw(new Set(r.done.map(d=>d.o.t==='del'?'':d.o.id)));bar(r)}
+/* Which name card each request belongs to. A request about someone not on the tree yet goes on the parent they would be added to. */
+function targetOf(o){let id=o.t==='add'?o.to:o.id;for(let i=0;i<20;i++){if(find(tree,id))return id;
+  const a=requests.flatMap(q=>q.ops).find(x=>x.t==='add'&&x.id===id);if(!a)break;id=a.to}return null}
+function mapRequests(){reqAt=new Map();if(!owner)return;for(const q of requests){q.at=[...new Set(q.ops.map(targetOf).filter(Boolean))];q.at.forEach(id=>reqAt.set(id,[...(reqAt.get(id)||[]),q]))}}
+const many=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+function bar(r){const b=$('bar');b.replaceChildren();b.hidden=false;const btn=(t,f,c='')=>el('button',{className:c,onclick:f},t);
+  if(review)return b.append(el('p',{},`This link holds ${many(r.done.length,'suggested change')}${review.from?' from '+review.from:''}.`),btn('Open',linkDialog,'main'),btn('Close',closeLink));
+  if(owner)return b.append(el('p',{},requests.length?`${many(requests.length,'request')} waiting for you.`:'No requests waiting. Your own edits go live right away.'),
+    requests.length?btn('Review',()=>reviewNext(),'main'):'',btn('Past changes',historyDialog),btn('Sign out',()=>F.signOut(auth)));
+  const un=ops.filter(o=>!o.sent);
+  if(un.length)return b.append(el('p',{},`${many(un.length,'change')} not sent yet.`),btn('Send for approval',sendDialog,'main'),btn('Discard',()=>{ops=ops.filter(o=>o.sent);refresh()}));
+  if(ops.length)return b.append(el('p',{},`${ops.length===1?'Your change is':`Your ${ops.length} changes are`} waiting for approval. Until then, only you can see ${ops.length===1?'it':'them'}.`),btn('Hide',()=>{ops=[];refresh()}));
+  b.hidden=true}
 
 /* Each set of brothers and sisters gets the lighter or deeper shade of its branch, alternating along every row. */
 let deeper=new Set();
@@ -104,9 +115,9 @@ function shadeFamilies(){deeper.clear();const turn={};walk(tree,(n,p,d)=>{if(d&&
 const mix=(hex,a)=>'#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*a+255*(1-a)).toString(16).padStart(2,'0')).join('');
 function person(n,d,b,changed){
   const c=d?COLORS[b%COLORS.length]:['#17382C','#17382C'];
-  const e=el('button',{className:'p'+(changed.has(n.id)?' chg':''),onclick:()=>show(n.id)},n.name);
+  const e=el('button',{className:'p'+(changed.has(n.id)?' chg':'')+(reqAt.has(n.id)?' req':''),onclick:()=>show(n.id)},n.name);
   if(n.spouse)e.append(el('small',{},'& '+n.spouse));
-  e.dataset.id=n.id;const dk=deeper.has(n.id);e.style.background=d<2?c[0]:d>4?(dk?mix(c[0],.2):'#fff'):dk?mix(c[0],.34):c[1];e.style.color=d<2?'#fff':'#1b2723';if(d>4)e.style.borderColor=c[0];return e}
+  e.dataset.id=n.id;if(reqAt.has(n.id))e.setAttribute('aria-label',`${label(n)}, has a change request`);const dk=deeper.has(n.id);e.style.background=d<2?c[0]:d>4?(dk?mix(c[0],.2):'#fff'):dk?mix(c[0],.34):c[1];e.style.color=d<2?'#fff':'#1b2723';if(d>4)e.style.borderColor=c[0];return e}
 function foldBtn(n){let c=-1;walk(n,()=>c++);const shut=folded.has(n.id);
   return el('button',{className:'fold','aria-expanded':!shut,'aria-label':`${shut?'Show':'Hide'} the family of ${n.name}`,onclick:()=>{shut?folded.delete(n.id):folded.add(n.id);refresh();document.querySelector(`[data-id="${n.id}"]`)?.focus({preventScroll:true})}},shut?'+'+c:'−')}
 const kidsOf=n=>folded.has(n.id)?[]:n.children||[];
@@ -154,38 +165,73 @@ function about(n,p){const names=a=>a.map(c=>c.name).join(', '),sib=p?p.children.
 let dirty=false;
 function show(id){const f=find(tree,id);if(!f)return;const{n,p}=f;dirty=false;
   if(review)return open(xBtn(),el('h2',{},label(n)),about(n,p));
+  const notes=(reqAt.get(id)||[]).map(requestCard),who=whoField();
   const name=el('input',{id:'fn',maxLength:80,autocomplete:'off',value:n.name}),sp=el('input',{id:'fs',maxLength:80,autocomplete:'off',value:n.spouse||'',placeholder:'None listed'}),
-    kids=el('div',{className:'kids'}),save=el('button',{className:'main wide',disabled:true},'Save'),msg=el('p',{role:'alert',className:'err'});
+    kids=el('div',{className:'kids'}),save=el('button',{className:'main wide',disabled:true},owner?'Save':'Send for approval'),msg=el('p',{role:'alert',className:'err'});
   const kid=()=>{const i=el('input',{maxLength:80,autocomplete:'off',placeholder:'Type a child’s name','aria-label':'New child’s name'});kids.append(i);return i};kid().id='fk';
   const added=()=>[...kids.children].map(i=>clean(i.value)).filter(Boolean),renamed=()=>clean(name.value)!==n.name||clean(sp.value)!==(n.spouse||'');
   const more=el('button',{type:'button',className:'plain',hidden:true,onclick:()=>kid().focus()},'+ Add another child');
-  open(xBtn(),el('h2',{},label(n)),about(n,p),
+  open(xBtn(),el('h2',{},label(n)),about(n,p),...notes,
     el('form',{noValidate:true,oninput:()=>{dirty=renamed()||added().length>0;save.disabled=!dirty;more.hidden=!added().length;msg.textContent=''},
-      onsubmit:e=>{e.preventDefault();if(!dirty)return;if(!clean(name.value)){msg.textContent='Please enter a name.';return name.focus()}
-        if(renamed())ops.push({t:'set',id:n.id,name:clean(name.value),spouse:clean(sp.value)});
-        for(const c of added())ops.push({t:'add',id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),to:n.id,name:c,spouse:''});
-        folded.delete(n.id);dirty=false;dlg.close();refresh()}},
-      el('label',{for:'fn'},'Name'),name,el('label',{for:'fs'},'Spouse or partner'),sp,el('label',{for:'fk'},'Add a child'),kids,more,msg,save),
+      onsubmit:async e=>{e.preventDefault();if(!dirty)return;if(!clean(name.value)){msg.textContent='Please enter a name.';return name.focus()}
+        if(who&&!clean(who.input.value)){msg.textContent='Please enter your own name, so we know who sent this.';return who.input.focus()}
+        const list=[];if(renamed())list.push({t:'set',id:n.id,name:clean(name.value),spouse:clean(sp.value)});
+        for(const c of added())list.push({t:'add',id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),to:n.id,name:c,spouse:''});
+        folded.delete(n.id);await send(list,who,save,msg)}},
+      el('label',{for:'fn'},'Name'),name,el('label',{for:'fs'},'Spouse or partner'),sp,el('label',{for:'fk'},'Add a child'),kids,more,...(who?who.nodes:[]),msg,save),
     p?el('button',{type:'button',className:'plain bad',onclick:()=>removeDialog(n)},`Remove ${n.name} from the tree`):null);
   dlg.focus()}
-function removeDialog(n){let c=-1;walk(n,()=>c++);open(el('h2',{},`Remove ${n.name}?`),el('p',{},c?`This also removes ${c} descendant${c>1?'s':''} below them.`:'They have no descendants on the tree.'),
-  el('div',{className:'btns'},el('button',{className:'bad',onclick:()=>{ops.push({t:'del',id:n.id});dlg.close();refresh()}},'Remove'),el('button',{onclick:()=>show(n.id)},'Keep')))}
+function removeDialog(n){let c=-1;walk(n,()=>c++);const who=whoField(),msg=el('p',{role:'alert',className:'err'}),go=el('button',{className:'bad'},owner?'Remove':'Ask to remove');
+  go.onclick=()=>{if(who&&!clean(who.input.value)){msg.textContent='Please enter your own name, so we know who sent this.';return who.input.focus()}send([{t:'del',id:n.id}],who,go,msg)};
+  open(el('h2',{},`Remove ${n.name}?`),el('p',{},c?`This also removes ${many(c,'descendant')} below them.`:'They have no descendants on the tree.'),
+    ...(who?who.nodes:[]),msg,el('div',{className:'btns'},go,el('button',{onclick:()=>show(n.id)},'Keep')))}
+const WHO='morrow-name';
+function whoField(){if(owner)return null;let v='';try{v=localStorage.getItem(WHO)||''}catch{}
+  const input=el('input',{id:'who',maxLength:80,autocomplete:'name',value:v});return{input,nodes:[el('label',{for:'who'},'Your own name'),input]}}
+const slow=p=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(new Error('slow')),12000))]);
+const bareOp=({t,id,to,name,spouse})=>JSON.parse(JSON.stringify({t,id,to,name,spouse}));
+async function post(list,from){if(!live)throw new Error('offline');
+  await slow(F.addDoc(F.collection(db,'requests'),{from,ops:JSON.stringify(list.map(bareOp)),at:F.serverTimestamp()}))}
+/* The owner's edits go straight onto the tree. Everyone else's become a request. */
+async function send(list,who,button,msg){const was=button.textContent;button.disabled=true;button.textContent=owner?'Saving…':'Sending…';msg.textContent='';
+  try{if(owner){await commit(list,'You: ');dirty=false;dlg.close();return}
+    const from=clean(who.input.value);await post(list,from);try{localStorage.setItem(WHO,from)}catch{}
+    ops.push(...list.map(o=>({...o,sent:true})));refresh();thanks(from)}
+  catch(e){msg.textContent=owner?'That did not save. Check your connection and try again.':'That did not send. Check your connection and try again.';button.disabled=false;button.textContent=was}}
+const thanks=from=>open(el('h2',{},`Thank you, ${from}!`),el('p',{},'Your change was sent. It will show for everyone once it is approved. There is nothing else you need to do.'),el('div',{className:'btns'},el('button',{className:'main',onclick:()=>dlg.close()},'Done')));
+
+/* Owner only: every update also saves the version before it, so it can be brought back. */
+async function commit(list,who,requestId){await slow(F.runTransaction(db,async tx=>{const ref=F.doc(db,'tree','main'),snap=await tx.get(ref),cur=snap.exists()?JSON.parse(snap.data().json):seed,r=apply(cur,list);
+    if(!r.done.length)throw new Error('nothing');
+    tx.set(F.doc(F.collection(db,'history')),{json:JSON.stringify(cur),note:(who+r.done.map(d=>d.text).join('; ')).slice(0,1000),at:F.serverTimestamp()});
+    tx.set(ref,{json:JSON.stringify(r.t),at:F.serverTimestamp()});if(requestId)tx.delete(F.doc(db,'requests',requestId))}))}
+function requestCard(q){const r=apply(base,q.ops),msg=el('p',{role:'alert',className:'err'}),ok=el('button',{className:'main'},'Approve'),no=el('button',{className:'bad'},'Decline');
+  const done=()=>{requests=requests.filter(x=>x!==q);refresh();requests.length?reviewNext():dlg.close()};
+  const run=async f=>{ok.disabled=no.disabled=true;try{await f();done()}catch{ok.disabled=!r.done.length;no.disabled=false;msg.textContent='That did not save. Check your connection and try again.'}};
+  ok.disabled=!r.done.length;ok.onclick=()=>run(()=>commit(q.ops,(q.from||'Someone')+': ',q.id));
+  no.onclick=()=>{if(!no.dataset.sure){no.dataset.sure=1;no.textContent='Tap again to decline';return}run(()=>slow(F.deleteDoc(F.doc(db,'requests',q.id))))};
+  return el('section',{className:'note'},el('p',{},el('b',{},`${q.from||'Someone'} asked to:`)),r.done.length?items(r.done):el('p',{},'Nothing to change right now. It may already be done, or it may depend on another request you need to approve first.'),
+    q.when?el('p',{className:'soft'},q.when.toLocaleString([],{dateStyle:'medium',timeStyle:'short'})):null,msg,el('div',{className:'btns'},ok,no))}
+function reviewNext(){const q=requests.find(q=>apply(base,q.ops).done.length)||requests[0];if(!q)return;folded.clear();refresh();const id=q.at[0];
+  if(id){if(view==='chart'&&zoom<.7)setZoom(1);center(id);show(id)}else open(xBtn(),el('h2',{},'Change request'),requestCard(q))}
+async function historyDialog(){open(xBtn(),el('h2',{},'Past changes'),el('p',{},'Loading…'));
+  try{const s=await slow(F.getDocs(F.query(F.collection(db,'history'),F.orderBy('at','desc'),F.limit(30))));
+    open(xBtn(),el('h2',{},'Past changes'),el('p',{className:'soft'},s.docs.length?'Newest first. Going back also reverses everything after that change.':'Nothing has changed yet.'),
+      ...s.docs.map(d=>{const h=d.data(),b=el('button',{},'Go back to before this'),msg=el('p',{role:'alert',className:'err'});
+        b.onclick=async()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to go back';return}b.disabled=true;
+          try{const w=F.writeBatch(db);w.set(F.doc(F.collection(db,'history')),{json:JSON.stringify(base),note:'You: Went back to an earlier version',at:F.serverTimestamp()});w.set(F.doc(db,'tree','main'),{json:h.json,at:F.serverTimestamp()});await slow(w.commit());dlg.close()}
+          catch{b.disabled=false;msg.textContent='That did not save. Check your connection and try again.'}};
+        return el('section',{className:'past'},el('p',{},h.note),el('p',{className:'soft'},h.at?h.at.toDate().toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):''),b,msg)}))}
+  catch{open(xBtn(),el('h2',{},'Past changes'),el('p',{},'These could not load. Check your connection and try again.'))}}
 const items=l=>el('ul',{},...l.map(d=>el('li',{},d.text)));
-async function toClip(t){try{await navigator.clipboard.writeText(t);return true}catch{return false}}
-function manual(t){const x=el('textarea',{readOnly:true,value:t,'aria-label':'Text to copy'});setTimeout(()=>x.select());return x}
-function sendDialog(){const name=el('input',{id:'who',maxLength:80,autocomplete:'name'}),out=el('div',{role:'status'});
-  open(el('h2',{},'Send for approval'),items(apply(base,ops).done),el('label',{for:'who'},'Your name'),name,
-    el('p',{className:'soft'},'This makes a link with your changes. Text or email it to whoever shared this tree with you, so they can add it.'),
-    el('div',{className:'btns'},
-      navigator.share?el('button',{className:'main',onclick:()=>navigator.share({title:'Morrow family tree changes',text:'I suggested some changes to the Morrow family tree:',url:makeLink(clean(name.value))}).catch(()=>{})},'Share link'):'',
-      el('button',{className:navigator.share?'':'main',onclick:async()=>{const l=makeLink(clean(name.value));(await toClip(l))?out.replaceChildren(el('p',{},'Link copied. Paste it into a text or email.')):out.replaceChildren(el('p',{},'Copy this link:'),manual(l))}},'Copy link'),closeBtn()),out)}
-function reviewDialog(){const r=review.result,out=el('div',{role:'status'}),json=JSON.stringify(tree,null,2)+'\n';
-  open(el('h2',{},review.from?`Changes from ${review.from}`:'Suggested changes'),
-    r.done.length?items(r.done):el('p',{},'Nothing left to add. These changes are already in the tree or no longer apply.'),
-    r.done.length&&r.skipped.length?el('p',{className:'soft'},`${r.skipped.length} other change(s) are already in the tree or no longer apply.`):null,
-    r.done.length?el('p',{className:'soft'},'To approve: copy the updated tree, open it on GitHub, select everything there, paste, and choose Commit changes. Only the site owner can save there. Ignore the link to decline.'):null,
-    el('div',{className:'btns'},r.done.length?el('button',{className:'main',onclick:async()=>{(await toClip(json))?out.replaceChildren(el('p',{},'Updated tree copied.')):out.replaceChildren(el('p',{},'Copy all of this:'),manual(json))}},'1. Copy updated tree'):'',
-      r.done.length?el('button',{onclick:()=>window.open(`https://github.com/${REPO}/edit/${BRANCH}/tree.json`,'_blank','noopener')},'2. Open on GitHub'):'',closeBtn()),out)}
+function sendDialog(){const list=ops.filter(o=>!o.sent),who=whoField(),msg=el('p',{role:'alert',className:'err'}),b=el('button',{className:'main wide'},'Send for approval');
+  b.onclick=()=>{if(!clean(who.input.value)){msg.textContent='Please enter your own name.';return who.input.focus()}ops=ops.filter(o=>o.sent);send(list,who,b,msg).then(()=>{if(msg.textContent){ops.push(...list);refresh()}})};
+  open(xBtn(),el('h2',{},'Send for approval'),items(apply(base,ops).done.filter(d=>!d.o.sent)),...who.nodes,msg,b)}
+function closeLink(){history.replaceState(null,'',location.pathname);review=null;dlg.close();refresh()}
+/* Links made before the request system existed can still be turned into a request. */
+function linkDialog(){const r=review.result,msg=el('p',{role:'alert',className:'err'}),b=el('button',{className:'main'},'Send for approval');
+  b.onclick=async()=>{b.disabled=true;try{await post(review.ops,review.from||'Someone');const f=review.from||'everyone';closeLink();thanks(f)}catch{b.disabled=false;msg.textContent='That did not send. Check your connection and try again.'}};
+  open(xBtn(),el('h2',{},review.from?`Changes from ${review.from}`:'Suggested changes'),r.done.length?items(r.done):el('p',{},'These changes are already in the tree or no longer apply.'),msg,el('div',{className:'btns'},r.done.length?b:'',el('button',{onclick:closeLink},'Close')))}
 dlg.addEventListener('click',e=>{if(e.target===dlg&&!dirty)dlg.close()});
 $('find').oninput=()=>{cur=0;if($('find').value.trim()&&folded.size){folded.clear();refresh()}mark();go()};
 $('find').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();nextHit()}};
@@ -193,9 +239,30 @@ $('next').onclick=nextHit;
 $('vChart').onclick=()=>{view='chart';refresh();fit()};$('vList').onclick=()=>{view='list';refresh()};
 $('zi').onclick=()=>setZoom(zoom*1.25);$('zo').onclick=()=>setZoom(zoom/1.25);$('zf').onclick=fit;
 addEventListener('hashchange',()=>{review=parseLink();refresh()});
-fetch('tree.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()}).then(t=>{base=t;ops=store.get();review=parseLink();refresh();if(view==='chart'){setZoom(Math.max(.55,Math.min(1,$('main').clientWidth/size[0])));center(tree.id)}
-  if(location.hash.startsWith('#review=')&&!review)open(el('h2',{},'This link is incomplete'),el('p',{},'Ask the sender to copy it again. Part of it may have been cut off.'),el('div',{className:'btns'},closeBtn()));else if(review)reviewDialog()})
- .catch(()=>{$('list').hidden=false;$('list').textContent='The family tree could not load. Please refresh the page.'});
+
+function begin(t){const first=!base;base=t;if(!first)return refresh();
+  ops=store.get();review=parseLink();refresh();if(view==='chart'){setZoom(Math.max(.55,Math.min(1,$('main').clientWidth/size[0])));center(tree.id)}
+  if(review)linkDialog()}
+$('auth').onclick=()=>{open(xBtn(),el('h2',{},'Owner sign in'),el('p',{},'Only the person who approves changes needs to sign in. Everyone else can look around and suggest changes without an account.'),el('p',{role:'alert',className:'err',id:'authmsg'}),
+  el('button',{className:'main wide',onclick:()=>F.signInWithPopup(auth,new F.GoogleAuthProvider()).catch(e=>{const m=$('authmsg');if(m&&!/closed-by-user|cancelled/.test(e.code))m.textContent='Sign in did not work ('+e.code+').'})},'Sign in with Google'))};
+let stop=null;
+function onUser(u){stop?.();stop=null;if(!u){owner=false;requests=[];$('auth').hidden=false;if(base)refresh();return}
+  stop=F.onSnapshot(F.query(F.collection(db,'requests'),F.orderBy('at')),s=>{
+    const fresh=!owner;owner=true;$('auth').hidden=true;
+    requests=s.docs.flatMap(d=>{try{const v=d.data();return[{id:d.id,from:clean(v.from),ops:safeOps(JSON.parse(v.ops)),when:v.at?.toDate()}]}catch{return[]}});
+    if(fresh&&dlg.open)dlg.close();if(base)refresh()},
+   ()=>{owner=false;F.signOut(auth);open(xBtn(),el('h2',{},'This account cannot approve changes'),el('p',{},'You are signed out again. You can still suggest changes without signing in.'))})}
+(async()=>{
+  try{seed=await fetch('tree.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()})}catch{}
+  const late=setTimeout(()=>{if(!base&&seed)begin(seed)},6000);
+  try{const [a,b,c]=await Promise.all(['app','firestore','auth'].map(m=>import(FB+`firebase-${m}.js`)));F={...a,...b,...c};
+    const app=F.initializeApp(CONFIG);db=F.getFirestore(app);auth=F.getAuth(app);
+    F.onSnapshot(F.doc(db,'tree','main'),{includeMetadataChanges:true},s=>{if(!s.exists()&&s.metadata.fromCache)return;clearTimeout(late);live=true;
+      let t=seed;if(s.exists())try{t=JSON.parse(s.data().json)}catch{}if(!t||JSON.stringify(t)===JSON.stringify(base))return base&&refresh();begin(t)},()=>{live=false;if(!base&&seed)begin(seed)});
+    F.onAuthStateChanged(auth,onUser);$('auth').hidden=false}
+  catch{if(!base&&seed)begin(seed)}
+  if(!seed&&!F){$('list').hidden=false;$('list').textContent='The family tree could not load. Please refresh the page.'}
+})();
 </script>
 </body>
 </html>

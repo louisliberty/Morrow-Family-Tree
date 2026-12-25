@@ -1,19 +1,20 @@
 # Morrow Family Tree
 
-An interactive family tree. The page is `index.html`; the names are in `tree.json`.
+An interactive family tree at https://louisliberty.github.io/Morrow-Family-Tree/
 
-## How edits work
+## How changes work
 
-1. A relative taps a person, types the change (name, spouse or a new child) and taps **Save**. Only they see it so far.
-2. They choose **Send for approval** and text or email the link to the owner.
-3. The owner opens the link, reviews the changes, copies the updated tree, and pastes it over `tree.json` on GitHub. The site updates about a minute after the commit.
+- Relatives tap a person, type a change and their own name, then tap **Send for approval**. No account is needed.
+- The owner signs in with **Owner sign in**. People with a request get a red outline; tapping one shows the request with **Approve** and **Decline**.
+- The owner's own edits go live right away. **Past changes** goes back to an earlier version.
 
-Every past version is in the repository's commit history.
+## Where things are kept
 
-## Turning the site on
-
-Settings › Pages › Deploy from a branch › `main` and `/ (root)` › Save.
+- `index.html` is the whole page.
+- The current tree, requests and past versions are in the Firebase project `morrow-family-tree` (Firestore).
+- `tree.json` is the original tree. It is used until the first approved change, or if the database cannot be reached. Editing it later does not change the site.
+- `firestore.rules` is a copy of the access rules. The working copy, with the owner's email, is in the Firebase console.
 
 ## Privacy
 
-The page asks search engines not to list it, but anyone who has the link can open it, and a public repository's files and history can be read by anyone. Avoid adding birth dates, addresses or other private details.
+The page asks search engines not to list it, but anyone with the link can view the tree, and this repository is public. Avoid adding birth dates, addresses or other private details.
