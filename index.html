@@ -42,6 +42,7 @@ dialog:focus{outline:0}dialog p{margin:8px 0}.about p{margin:4px 0}.about{margin
 main .p.req{outline:4px solid #d0181b;outline-offset:1px}main .p.req::after{content:'!';position:absolute;top:-15px;right:-13px;width:26px;height:26px;border-radius:13px;background:#d0181b;color:#fff;font-size:18px;line-height:26px;text-align:center}main .row .p.req{position:relative}main .row .p.req::after{top:7px;right:10px}
 .note{border:2px solid #d0181b;border-radius:12px;padding:10px 14px 14px;margin:14px 0;background:#fff5f4}.note .btns{margin-top:10px}.note ul{margin:4px 0}.past{border-top:1px solid var(--line);padding:10px 0}
 button:disabled:not(.wide){opacity:.6;cursor:default}#auth{font-weight:500}
+.who{border-top:1px solid var(--line);margin-top:22px;padding-top:4px}.who p{margin:0 0 6px}
 .kids{display:grid;gap:8px}.wide{width:100%;margin-top:20px;min-height:50px}.wide:disabled{background:#e3e9e6;border-color:#e3e9e6;color:#5a6b63;cursor:default}
 .plain{border-color:transparent;background:none;padding:6px 0;margin-top:6px}.plain.bad{border-color:transparent;font-weight:500;display:block;margin:10px auto 0}.err{color:#9a2a12}
 input::placeholder{color:#64756d;opacity:1} .soft{color:var(--soft)} label{display:block;margin:14px 0 4px;font-weight:700}
@@ -165,16 +166,16 @@ function about(n,p){const names=a=>a.map(c=>c.name).join(', '),sib=p?p.children.
 let dirty=false;
 function show(id){const f=find(tree,id);if(!f)return;const{n,p}=f;dirty=false;
   if(review)return open(xBtn(),el('h2',{},label(n)),about(n,p));
-  const notes=(reqAt.get(id)||[]).map(requestCard),who=whoField();
+  const notes=(reqAt.get(id)||[]).map(requestCard),who=whoField();if(who)who.box.hidden=true;
   const name=el('input',{id:'fn',maxLength:80,autocomplete:'off',value:n.name}),sp=el('input',{id:'fs',maxLength:80,autocomplete:'off',value:n.spouse||'',placeholder:'None listed'}),
     kids=el('div',{className:'kids'}),save=el('button',{className:'main wide',disabled:true},owner?'Save':'Send for approval'),msg=el('p',{role:'alert',className:'err'});
   const kid=()=>{const i=el('input',{maxLength:80,autocomplete:'off',placeholder:'Type a child’s name','aria-label':'New child’s name'});kids.append(i);return i};kid().id='fk';
   const added=()=>[...kids.children].map(i=>clean(i.value)).filter(Boolean),renamed=()=>clean(name.value)!==n.name||clean(sp.value)!==(n.spouse||'');
   const more=el('button',{type:'button',className:'plain',hidden:true,onclick:()=>kid().focus()},'+ Add another child');
   open(xBtn(),el('h2',{},label(n)),about(n,p),...notes,
-    el('form',{noValidate:true,oninput:()=>{dirty=renamed()||added().length>0;save.disabled=!dirty;more.hidden=!added().length;msg.textContent=''},
+    el('form',{noValidate:true,oninput:()=>{dirty=renamed()||added().length>0;save.disabled=!dirty;if(who)who.box.hidden=!dirty;more.hidden=!added().length;msg.textContent=''},
       onsubmit:async e=>{e.preventDefault();if(!dirty)return;if(!clean(name.value)){msg.textContent='Please enter a name.';return name.focus()}
-        if(who&&!clean(who.input.value)){msg.textContent='Please enter your own name, so we know who sent this.';return who.input.focus()}
+        if(who&&!clean(who.input.value)){msg.textContent='Please enter your name, so we know who sent this.';return who.input.focus()}
         const list=[];if(renamed())list.push({t:'set',id:n.id,name:clean(name.value),spouse:clean(sp.value)});
         for(const c of added())list.push({t:'add',id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),to:n.id,name:c,spouse:''});
         folded.delete(n.id);await send(list,who,save,msg)}},
@@ -182,12 +183,13 @@ function show(id){const f=find(tree,id);if(!f)return;const{n,p}=f;dirty=false;
     p?el('button',{type:'button',className:'plain bad',onclick:()=>removeDialog(n)},`Remove ${n.name} from the tree`):null);
   dlg.focus()}
 function removeDialog(n){let c=-1;walk(n,()=>c++);const who=whoField(),msg=el('p',{role:'alert',className:'err'}),go=el('button',{className:'bad'},owner?'Remove':'Ask to remove');
-  go.onclick=()=>{if(who&&!clean(who.input.value)){msg.textContent='Please enter your own name, so we know who sent this.';return who.input.focus()}send([{t:'del',id:n.id}],who,go,msg)};
+  go.onclick=()=>{if(who&&!clean(who.input.value)){msg.textContent='Please enter your name, so we know who sent this.';return who.input.focus()}send([{t:'del',id:n.id}],who,go,msg)};
   open(el('h2',{},`Remove ${n.name}?`),el('p',{},c?`This also removes ${many(c,'descendant')} below them.`:'They have no descendants on the tree.'),
     ...(who?who.nodes:[]),msg,el('div',{className:'btns'},go,el('button',{onclick:()=>show(n.id)},'Keep')))}
 const WHO='morrow-name';
 function whoField(){if(owner)return null;let v='';try{v=localStorage.getItem(WHO)||''}catch{}
-  const input=el('input',{id:'who',maxLength:80,autocomplete:'name',value:v});return{input,nodes:[el('label',{for:'who'},'Your own name'),input]}}
+  const input=el('input',{id:'who',maxLength:80,autocomplete:'name',value:v});const box=el('div',{className:'who'},el('label',{for:'who'},'Who is suggesting this change?'),el('p',{className:'soft',id:'whyname'},'Your name, so we know who to ask if there’s a question.'),input);
+  input.setAttribute('aria-describedby','whyname');return{input,box,nodes:[box]}}
 const slow=p=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(new Error('slow')),12000))]);
 const bareOp=({t,id,to,name,spouse})=>JSON.parse(JSON.stringify({t,id,to,name,spouse}));
 async function post(list,from){if(!live)throw new Error('offline');
@@ -225,7 +227,7 @@ async function historyDialog(){open(xBtn(),el('h2',{},'Past changes'),el('p',{},
   catch{open(xBtn(),el('h2',{},'Past changes'),el('p',{},'These could not load. Check your connection and try again.'))}}
 const items=l=>el('ul',{},...l.map(d=>el('li',{},d.text)));
 function sendDialog(){const list=ops.filter(o=>!o.sent),who=whoField(),msg=el('p',{role:'alert',className:'err'}),b=el('button',{className:'main wide'},'Send for approval');
-  b.onclick=()=>{if(!clean(who.input.value)){msg.textContent='Please enter your own name.';return who.input.focus()}ops=ops.filter(o=>o.sent);send(list,who,b,msg).then(()=>{if(msg.textContent){ops.push(...list);refresh()}})};
+  b.onclick=()=>{if(!clean(who.input.value)){msg.textContent='Please enter your name.';return who.input.focus()}ops=ops.filter(o=>o.sent);send(list,who,b,msg).then(()=>{if(msg.textContent){ops.push(...list);refresh()}})};
   open(xBtn(),el('h2',{},'Send for approval'),items(apply(base,ops).done.filter(d=>!d.o.sent)),...who.nodes,msg,b)}
 function closeLink(){history.replaceState(null,'',location.pathname);review=null;dlg.close();refresh()}
 /* Links made before the request system existed can still be turned into a request. */
