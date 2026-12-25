@@ -98,16 +98,20 @@ function bar(r){const b=$('bar');b.replaceChildren();b.hidden=!review&&!ops.leng
   else b.append(el('p',{},`${ops.length} change${ops.length>1?'s':''} saved on this device. Send ${ops.length>1?'them':'it'} for approval to update the family tree.`),
     el('button',{className:'main',onclick:sendDialog},'Send for approval'),el('button',{onclick:()=>{ops.pop();refresh()}},'Undo last'))}
 
+/* Each set of brothers and sisters gets the lighter or deeper shade of its branch, alternating along every row. */
+let deeper=new Set();
+function shadeFamilies(){deeper.clear();const turn={};walk(tree,(n,p,d)=>{if(d&&n.children){turn[d]=!turn[d];if(!turn[d])n.children.forEach(c=>deeper.add(c.id))}})}
+const mix=(hex,a)=>'#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*a+255*(1-a)).toString(16).padStart(2,'0')).join('');
 function person(n,d,b,changed){
   const c=d?COLORS[b%COLORS.length]:['#17382C','#17382C'];
   const e=el('button',{className:'p'+(changed.has(n.id)?' chg':''),onclick:()=>show(n.id)},n.name);
   if(n.spouse)e.append(el('small',{},'& '+n.spouse));
-  e.dataset.id=n.id;e.style.background=d<2?c[0]:d>4?'#fff':c[1];e.style.color=d<2?'#fff':'#1b2723';if(d>4)e.style.borderColor=c[0];return e}
+  e.dataset.id=n.id;const dk=deeper.has(n.id);e.style.background=d<2?c[0]:d>4?(dk?mix(c[0],.2):'#fff'):dk?mix(c[0],.34):c[1];e.style.color=d<2?'#fff':'#1b2723';if(d>4)e.style.borderColor=c[0];return e}
 function foldBtn(n){let c=-1;walk(n,()=>c++);const shut=folded.has(n.id);
   return el('button',{className:'fold','aria-expanded':!shut,'aria-label':`${shut?'Show':'Hide'} the family of ${n.name}`,onclick:()=>{shut?folded.delete(n.id):folded.add(n.id);refresh();document.querySelector(`[data-id="${n.id}"]`)?.focus({preventScroll:true})}},shut?'+'+c:'−')}
 const kidsOf=n=>folded.has(n.id)?[]:n.children||[];
 let size=[0,0];
-function draw(ch){
+function draw(ch){shadeFamilies();
   $('chart').hidden=$('zoom').hidden=view!=='chart';$('list').hidden=view!=='list';
   $('vChart').setAttribute('aria-pressed',view==='chart');$('vList').setAttribute('aria-pressed',view==='list');
   $('chart').replaceChildren();$('list').replaceChildren();
@@ -115,7 +119,7 @@ function draw(ch){
       const e=el('li',{},row),k=kidsOf(n);if(k.length)e.append(el('ul',{},...k.map((c,i)=>li(c,d+1,d?b:i))));return e};
     $('list').append(el('p',{className:'soft'},'Tap anyone to see or edit their details.'),el('ul',{},li(tree,0,-1)));mark();return}
   const W=124,H=58,DY=116,G=12;let x=24,deep=0;const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
-  const put=(n,d,b)=>{deep=Math.max(deep,d);const cs=kidsOf(n).map((c,i)=>{const v=put(c,d+1,d?b:i);if(!d)x+=20;return v});
+  const put=(n,d,b)=>{deep=Math.max(deep,d);const cs=kidsOf(n).map((c,i)=>{const v=put(c,d+1,d?b:i);if(!d)x+=20;return v});if(d&&cs.length)x+=16;
     let cx;if(cs.length)cx=(cs[0]+cs.at(-1))/2;else{cx=x+W/2;x+=W+G}
     const y=20+d*DY,w=d?W:300,e=person(n,d,b,ch);Object.assign(e.style,{left:cx-w/2+'px',top:y+'px',width:w+'px',height:H+'px'});$('chart').append(e);
     if(cs.length){const m=y+H+38,p=document.createElementNS(NS,'path');p.setAttribute('d',`M${cx} ${y+H}V${m}M${cs[0]} ${m}H${cs.at(-1)}`+cs.map(c=>`M${c} ${m}V${y+DY}`).join(''));
