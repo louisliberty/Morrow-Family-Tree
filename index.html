@@ -37,7 +37,11 @@ main{flex:1;overflow:auto;min-height:0;position:relative}
 #bar p{margin:0;flex:1 1 220px} [hidden]{display:none!important}
 dialog{border:0;border-radius:16px;padding:24px;width:min(480px,calc(100vw - 24px));max-height:88dvh;overflow:auto;color:inherit;background:#fff}
 dialog::backdrop{background:#0f231bb0}
-dialog p{margin:8px 0} .soft{color:var(--soft)} label{display:block;margin:14px 0 4px;font-weight:700}
+dialog:focus{outline:0}dialog p{margin:8px 0}.about p{margin:4px 0}.about{margin:8px 0 4px}dialog h2{padding-right:48px;overflow-wrap:anywhere}
+.x{position:absolute;top:14px;right:14px;width:44px;padding:0;font-size:26px;line-height:1;border-color:transparent}
+.kids{display:grid;gap:8px}.wide{width:100%;margin-top:20px;min-height:50px}.wide:disabled{background:#e3e9e6;border-color:#e3e9e6;color:#5a6b63;cursor:default}
+.plain{border-color:transparent;background:none;padding:6px 0;margin-top:6px}.plain.bad{border-color:transparent;font-weight:500;display:block;margin:10px auto 0}.err{color:#9a2a12}
+input::placeholder{color:#64756d;opacity:1} .soft{color:var(--soft)} label{display:block;margin:14px 0 4px;font-weight:700}
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px} .links{display:flex;flex-wrap:wrap;gap:6px}
 dialog ul{padding-left:20px}
 textarea{width:100%;height:90px;font:14px monospace}
@@ -52,7 +56,7 @@ textarea{width:100%;height:90px;font:14px monospace}
 <span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span></div></header>
 <main id="main" tabindex="-1"><div id="chart"></div><div id="list"></div></main>
 <div id="bar" role="status" hidden></div>
-<dialog id="dlg"></dialog>
+<dialog id="dlg" tabindex="-1"></dialog>
 <script>
 'use strict';
 const REPO='louisliberty/Morrow-Family-Tree', BRANCH='main';
@@ -91,7 +95,7 @@ function refresh(){
 function bar(r){const b=$('bar');b.replaceChildren();b.hidden=!review&&!ops.length;if(b.hidden)return;
   if(review){b.append(el('p',{},`Previewing ${r.done.length} suggested change${r.done.length===1?'':'s'}${review.from?' from '+review.from:''}.`),
     el('button',{className:'main',onclick:reviewDialog},'Review'),el('button',{onclick:()=>{history.replaceState(null,'',location.pathname);review=null;refresh()}},'Close preview'))}
-  else b.append(el('p',{},`${ops.length} change${ops.length>1?'s':''} not in the family tree yet. Only you can see ${ops.length>1?'them':'it'}.`),
+  else b.append(el('p',{},`${ops.length} change${ops.length>1?'s':''} saved on this device. Send ${ops.length>1?'them':'it'} for approval to update the family tree.`),
     el('button',{className:'main',onclick:sendDialog},'Send for approval'),el('button',{onclick:()=>{ops.pop();refresh()}},'Undo last'))}
 
 function person(n,d,b,changed){
@@ -109,7 +113,7 @@ function draw(ch){
   $('chart').replaceChildren();$('list').replaceChildren();
   if(view==='list'){const li=(n,d,b)=>{const row=el('div',{className:'row'},person(n,d,b,ch));if(n.children)row.append(foldBtn(n));
       const e=el('li',{},row),k=kidsOf(n);if(k.length)e.append(el('ul',{},...k.map((c,i)=>li(c,d+1,d?b:i))));return e};
-    $('list').append(el('p',{className:'soft'},'Tap anyone to see their family or suggest a change.'),el('ul',{},li(tree,0,-1)));mark();return}
+    $('list').append(el('p',{className:'soft'},'Tap anyone to see or edit their details.'),el('ul',{},li(tree,0,-1)));mark();return}
   const W=124,H=58,DY=116,G=12;let x=24,deep=0;const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
   const put=(n,d,b)=>{deep=Math.max(deep,d);const cs=kidsOf(n).map((c,i)=>{const v=put(c,d+1,d?b:i);if(!d)x+=20;return v});
     let cx;if(cs.length)cx=(cs[0]+cs.at(-1))/2;else{cx=x+W/2;x+=W+G}
@@ -136,22 +140,32 @@ function go(){const h=hits[cur];if(!h)return;if(view==='chart'&&zoom<.7)setZoom(
 function nextHit(){if(hits.length>1){cur=(cur+1)%hits.length;mark()}go()}
 
 const dlg=$('dlg');
-function open(...kids){dlg.replaceChildren(...kids.filter(Boolean));if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
+function open(...kids){dirty=false;dlg.replaceChildren(...kids.filter(Boolean));if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 const closeBtn=(t='Close')=>el('button',{onclick:()=>dlg.close()},t);
-function show(id){const f=find(tree,id);if(!f)return;const{n,p}=f;
-  const group=(t,a)=>a&&a.length?el('div',{},el('p',{style:'font-weight:700;margin-top:14px'},t),el('div',{className:'links'},...a.map(m=>el('button',{onclick:()=>show(m.id)},label(m))))):null;
-  open(el('h2',{},label(n)),group('Parent',p&&[p]),group('Siblings',p&&p.children.filter(c=>c!==n)),group('Children',n.children),
-    review?null:el('div',{className:'btns'},el('button',{className:'main',onclick:()=>form(n,null)},'Edit names'),el('button',{onclick:()=>form(null,n)},'Add a child')),
-    el('div',{className:'btns'},closeBtn(),!review&&p?el('button',{className:'bad',onclick:()=>removeDialog(n)},'Remove'):''))}
+const xBtn=()=>el('button',{type:'button',className:'x','aria-label':'Close',onclick:()=>dlg.close()},'×');
+function about(n,p){const names=a=>a.map(c=>c.name).join(', '),sib=p?p.children.filter(c=>c!==n):[],out=[];
+  if(p)out.push('Child of '+label(p));if(sib.length)out.push((sib.length>1?'Siblings: ':'Sibling: ')+names(sib));
+  if(n.children)out.push((n.children.length>1?'Children: ':'Child: ')+names(n.children));
+  return el('div',{className:'soft about'},...out.map(t=>el('p',{},t)))}
+let dirty=false;
+function show(id){const f=find(tree,id);if(!f)return;const{n,p}=f;dirty=false;
+  if(review)return open(xBtn(),el('h2',{},label(n)),about(n,p));
+  const name=el('input',{id:'fn',maxLength:80,autocomplete:'off',value:n.name}),sp=el('input',{id:'fs',maxLength:80,autocomplete:'off',value:n.spouse||'',placeholder:'None listed'}),
+    kids=el('div',{className:'kids'}),save=el('button',{className:'main wide',disabled:true},'Save'),msg=el('p',{role:'alert',className:'err'});
+  const kid=()=>{const i=el('input',{maxLength:80,autocomplete:'off',placeholder:'Type a child’s name','aria-label':'New child’s name'});kids.append(i);return i};kid().id='fk';
+  const added=()=>[...kids.children].map(i=>clean(i.value)).filter(Boolean),renamed=()=>clean(name.value)!==n.name||clean(sp.value)!==(n.spouse||'');
+  const more=el('button',{type:'button',className:'plain',hidden:true,onclick:()=>kid().focus()},'+ Add another child');
+  open(xBtn(),el('h2',{},label(n)),about(n,p),
+    el('form',{noValidate:true,oninput:()=>{dirty=renamed()||added().length>0;save.disabled=!dirty;more.hidden=!added().length;msg.textContent=''},
+      onsubmit:e=>{e.preventDefault();if(!dirty)return;if(!clean(name.value)){msg.textContent='Please enter a name.';return name.focus()}
+        if(renamed())ops.push({t:'set',id:n.id,name:clean(name.value),spouse:clean(sp.value)});
+        for(const c of added())ops.push({t:'add',id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),to:n.id,name:c,spouse:''});
+        folded.delete(n.id);dirty=false;dlg.close();refresh()}},
+      el('label',{for:'fn'},'Name'),name,el('label',{for:'fs'},'Spouse or partner'),sp,el('label',{for:'fk'},'Add a child'),kids,more,msg,save),
+    p?el('button',{type:'button',className:'plain bad',onclick:()=>removeDialog(n)},`Remove ${n.name} from the tree`):null);
+  dlg.focus()}
 function removeDialog(n){let c=-1;walk(n,()=>c++);open(el('h2',{},`Remove ${n.name}?`),el('p',{},c?`This also removes ${c} descendant${c>1?'s':''} below them.`:'They have no descendants on the tree.'),
   el('div',{className:'btns'},el('button',{className:'bad',onclick:()=>{ops.push({t:'del',id:n.id});dlg.close();refresh()}},'Remove'),el('button',{onclick:()=>show(n.id)},'Keep')))}
-function form(n,parent){const a=el('input',{id:'fn',maxLength:80,required:true,value:n?n.name:''}),s=el('input',{id:'fs',maxLength:80,value:n?.spouse||''});
-  const f=el('form',{onsubmit:e=>{e.preventDefault();const name=clean(a.value),spouse=clean(s.value);if(!name)return a.focus();
-    ops.push(n?{t:'set',id:n.id,name,spouse}:{t:'add',id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),to:parent.id,name,spouse});
-    if(parent)folded.delete(parent.id);dlg.close();refresh()}},
-    el('label',{for:'fn'},'Name'),a,el('label',{for:'fs'},'Spouse or partner (optional)'),s,
-    el('div',{className:'btns'},el('button',{className:'main'},n?'Save':'Add'),el('button',{type:'button',onclick:()=>show((n||parent).id)},'Cancel')));
-  open(el('h2',{},n?`Edit ${n.name}`:`Add a child of ${label(parent)}`),f);a.focus()}
 const items=l=>el('ul',{},...l.map(d=>el('li',{},d.text)));
 async function toClip(t){try{await navigator.clipboard.writeText(t);return true}catch{return false}}
 function manual(t){const x=el('textarea',{readOnly:true,value:t,'aria-label':'Text to copy'});setTimeout(()=>x.select());return x}
@@ -168,7 +182,7 @@ function reviewDialog(){const r=review.result,out=el('div',{role:'status'}),json
     r.done.length?el('p',{className:'soft'},'To approve: copy the updated tree, open it on GitHub, select everything there, paste, and choose Commit changes. Only the site owner can save there. Ignore the link to decline.'):null,
     el('div',{className:'btns'},r.done.length?el('button',{className:'main',onclick:async()=>{(await toClip(json))?out.replaceChildren(el('p',{},'Updated tree copied.')):out.replaceChildren(el('p',{},'Copy all of this:'),manual(json))}},'1. Copy updated tree'):'',
       r.done.length?el('button',{onclick:()=>window.open(`https://github.com/${REPO}/edit/${BRANCH}/tree.json`,'_blank','noopener')},'2. Open on GitHub'):'',closeBtn()),out)}
-dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()});
+dlg.addEventListener('click',e=>{if(e.target===dlg&&!dirty)dlg.close()});
 $('find').oninput=()=>{cur=0;if($('find').value.trim()&&folded.size){folded.clear();refresh()}mark();go()};
 $('find').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();nextHit()}};
 $('next').onclick=nextHit;

@@ -4,7 +4,7 @@ An interactive family tree. The page is `index.html`; the names are in `tree.jso
 
 ## How edits work
 
-1. A relative taps a person, then edits names, adds a child or removes someone. Only they see it so far.
+1. A relative taps a person, types the change (name, spouse or a new child) and taps **Save**. Only they see it so far.
 2. They choose **Send for approval** and text or email the link to the owner.
 3. The owner opens the link, reviews the changes, copies the updated tree, and pastes it over `tree.json` on GitHub. The site updates about a minute after the commit.
 
