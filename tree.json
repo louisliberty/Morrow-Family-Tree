@@ -1,0 +1,355 @@
+{
+  "id": "p01",
+  "name": "Esther (“Fanny”) Morrow",
+  "children": [
+    {
+      "id": "p02",
+      "name": "Abe",
+      "spouse": "Ida",
+      "children": [
+        {
+          "id": "p03",
+          "name": "Irving"
+        },
+        {
+          "id": "p04",
+          "name": "Bernard"
+        }
+      ]
+    },
+    {
+      "id": "p05",
+      "name": "Isadore",
+      "spouse": "Sadi",
+      "children": [
+        {
+          "id": "p06",
+          "name": "Rita"
+        },
+        {
+          "id": "p07",
+          "name": "Edward",
+          "children": [
+            {
+              "id": "p08",
+              "name": "Robin",
+              "spouse": "Steve",
+              "children": [
+                {
+                  "id": "p09",
+                  "name": "Cindy"
+                },
+                {
+                  "id": "p10",
+                  "name": "Lauren"
+                }
+              ]
+            },
+            {
+              "id": "p11",
+              "name": "Harry"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p12",
+      "name": "Tillie",
+      "spouse": "Meyer",
+      "children": [
+        {
+          "id": "p13",
+          "name": "Sam"
+        },
+        {
+          "id": "p14",
+          "name": "Albert"
+        }
+      ]
+    },
+    {
+      "id": "p15",
+      "name": "Rose",
+      "spouse": "Louis",
+      "children": [
+        {
+          "id": "p16",
+          "name": "Bess",
+          "children": [
+            {
+              "id": "p17",
+              "name": "Melvin",
+              "children": [
+                {
+                  "id": "p18",
+                  "name": "Marc"
+                },
+                {
+                  "id": "p19",
+                  "name": "Jodi",
+                  "children": [
+                    {
+                      "id": "p20",
+                      "name": "Sydney"
+                    },
+                    {
+                      "id": "p21",
+                      "name": "Chase"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "p22",
+              "name": "Sandy",
+              "children": [
+                {
+                  "id": "p23",
+                  "name": "Jeff",
+                  "children": [
+                    {
+                      "id": "p24",
+                      "name": "Talia"
+                    },
+                    {
+                      "id": "p25",
+                      "name": "Joey"
+                    },
+                    {
+                      "id": "p26",
+                      "name": "Evan"
+                    },
+                    {
+                      "id": "p27",
+                      "name": "Rebeca"
+                    }
+                  ]
+                },
+                {
+                  "id": "p28",
+                  "name": "Gary",
+                  "children": [
+                    {
+                      "id": "p29",
+                      "name": "Connollee"
+                    },
+                    {
+                      "id": "p30",
+                      "name": "Jack"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "p31",
+              "name": "Sheri",
+              "children": [
+                {
+                  "id": "p32",
+                  "name": "Arielle"
+                },
+                {
+                  "id": "p33",
+                  "name": "Casey"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "p34",
+          "name": "Lillian",
+          "children": [
+            {
+              "id": "p35",
+              "name": "Eileen",
+              "children": [
+                {
+                  "id": "p36",
+                  "name": "Marc"
+                },
+                {
+                  "id": "p37",
+                  "name": "Elisa",
+                  "children": [
+                    {
+                      "id": "p38",
+                      "name": "Halle"
+                    },
+                    {
+                      "id": "p39",
+                      "name": "Nikki"
+                    }
+                  ]
+                },
+                {
+                  "id": "p40",
+                  "name": "Lee"
+                }
+              ]
+            },
+            {
+              "id": "p41",
+              "name": "Mona",
+              "children": [
+                {
+                  "id": "p42",
+                  "name": "Brett"
+                },
+                {
+                  "id": "p43",
+                  "name": "Jared"
+                }
+              ]
+            },
+            {
+              "id": "p44",
+              "name": "Libby",
+              "children": [
+                {
+                  "id": "p45",
+                  "name": "Robyn"
+                },
+                {
+                  "id": "p46",
+                  "name": "Scott"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "p47",
+          "name": "Pearl",
+          "children": [
+            {
+              "id": "p48",
+              "name": "Gail"
+            }
+          ]
+        },
+        {
+          "id": "p49",
+          "name": "Bernice",
+          "children": [
+            {
+              "id": "p50",
+              "name": "Karen",
+              "children": [
+                {
+                  "id": "p51",
+                  "name": "Rachel",
+                  "children": [
+                    {
+                      "id": "p52",
+                      "name": "Ari"
+                    }
+                  ]
+                },
+                {
+                  "id": "p53",
+                  "name": "Bryan"
+                }
+              ]
+            },
+            {
+              "id": "p54",
+              "name": "Steven"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p55",
+      "name": "Anne",
+      "spouse": "Ben",
+      "children": [
+        {
+          "id": "p56",
+          "name": "Marian",
+          "children": [
+            {
+              "id": "p57",
+              "name": "Andy"
+            }
+          ]
+        },
+        {
+          "id": "p58",
+          "name": "Shirley",
+          "children": [
+            {
+              "id": "p59",
+              "name": "Paul"
+            },
+            {
+              "id": "p60",
+              "name": "Randy Valore"
+            }
+          ]
+        },
+        {
+          "id": "p61",
+          "name": "Leatrice",
+          "children": [
+            {
+              "id": "p62",
+              "name": "Beverly"
+            },
+            {
+              "id": "p63",
+              "name": "Marci"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "p64",
+      "name": "Harry",
+      "spouse": "Helen",
+      "children": [
+        {
+          "id": "p65",
+          "name": "Steven"
+        }
+      ]
+    },
+    {
+      "id": "p66",
+      "name": "Diana",
+      "spouse": "Henry",
+      "children": [
+        {
+          "id": "p67",
+          "name": "Belle",
+          "children": [
+            {
+              "id": "p68",
+              "name": "Hank"
+            }
+          ]
+        },
+        {
+          "id": "p69",
+          "name": "Seymour Kamens",
+          "children": [
+            {
+              "id": "p70",
+              "name": "Stuart"
+            },
+            {
+              "id": "p71",
+              "name": "Adam"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "spouse": "Samuel Morrow"
+}
