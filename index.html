@@ -7,7 +7,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>The Morrow Family Tree</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <style>
 :root{--ink:#1b2723;--deep:#17382c;--ground:#f4f8f6;--line:#c5d3cc;--soft:#4d5f57}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button{touch-action:manipulation}#stage{position:relative;overflow:clip}main.charting,main.charting *{touch-action:pan-x pan-y}
@@ -74,7 +75,7 @@ header{flex-wrap:nowrap;padding:6px 14px;gap:12px}header h1{font-size:20px;flex:
 <header><h1>The Morrow Family Tree</h1>
 <div class="tools"><input id="find" type="search" placeholder="Find a name" aria-label="Find a name">
 <button id="next" hidden></button><button id="vChart">Chart</button><button id="vList">List</button>
-<span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span><button id="auth" hidden aria-label="Owner sign in"><span class="long">Owner </span><span>sign in</span></button></div></header>
+<span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span><button id="auth" aria-label="Owner sign in"><span class="long">Owner </span><span>sign in</span></button></div></header>
 <main id="main" tabindex="-1"><div id="stage"><div id="chart"></div></div><div id="list"></div></main>
 <div id="bar" role="status" hidden></div>
 <dialog id="dlg" tabindex="-1"></dialog>
@@ -229,8 +230,16 @@ function whoField(){if(owner)return null;let v='';try{v=localStorage.getItem(WHO
   input.setAttribute('aria-describedby','whyname');return{input,box,nodes:[box]}}
 const slow=p=>Promise.race([p,new Promise((_,x)=>setTimeout(()=>x(new Error('slow')),12000))]);
 const bareOp=({t,id,to,name,spouse})=>JSON.parse(JSON.stringify({t,id,to,name,spouse}));
-async function post(list,from){if(!live)throw new Error('offline');
-  await slow(F.addDoc(F.collection(db,'requests'),{from,ops:JSON.stringify(list.map(bareOp)),at:F.serverTimestamp()}))}
+const DOCS=`projects/${CONFIG.projectId}/databases/(default)/documents`,API='https://firestore.googleapis.com/v1/';
+/* Visitors talk to the database with plain web requests, so they never wait for Google's large library. Only the owner loads that. */
+async function post(list,from){const id=Date.now().toString(36)+Math.random().toString(36).slice(2,12);
+  const res=await slow(fetch(`${API}${DOCS}:commit?key=${CONFIG.apiKey}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({writes:[{
+    update:{name:`${DOCS}/requests/${id}`,fields:{from:{stringValue:from},ops:{stringValue:JSON.stringify(list.map(bareOp))}}},
+    updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists:false}}]})}));
+  if(!res.ok)throw new Error('refused')}
+/* The approved tree, or null when nothing has been changed since the original. */
+async function latest(){const res=await slow(fetch(`${API}${DOCS}/tree/main?key=${CONFIG.apiKey}`,{cache:'no-store'}));
+  if(res.status===404)return null;if(!res.ok)throw new Error('refused');return JSON.parse((await res.json()).fields.json.stringValue)}
 /* The owner's edits go straight onto the tree. Everyone else's become a request. */
 async function send(list,who,button,msg){const was=button.textContent;button.disabled=true;button.textContent=owner?'Saving…':'Sending…';msg.textContent='';
   try{if(owner){await commit(list,'You: ');dirty=false;dlg.close();return}
@@ -279,29 +288,35 @@ $('vChart').onclick=()=>{view='chart';refresh();startChart()};$('vList').onclick
 $('zi').onclick=()=>setZoom(zoom*1.25);$('zo').onclick=()=>setZoom(zoom/1.25);$('zf').onclick=fit;
 addEventListener('hashchange',()=>{review=parseLink();refresh()});
 
-function begin(t){const first=!base;base=t;if(!first)return refresh();
+function begin(t){if(base&&JSON.stringify(t)===JSON.stringify(base))return refresh();const first=!base;base=t;if(!first)return refresh();
   ops=store.get();review=parseLink();refresh();if(view==='chart')startChart()
   if(review)linkDialog()}
-$('auth').onclick=()=>{open(xBtn(),el('h2',{},'Owner sign in'),el('p',{},'Only the person who approves changes needs to sign in. Everyone else can look around and suggest changes without an account.'),el('p',{role:'alert',className:'err',id:'authmsg'}),
-  el('button',{className:'main wide',onclick:()=>F.signInWithPopup(auth,new F.GoogleAuthProvider()).catch(e=>{const m=$('authmsg');if(m&&!/closed-by-user|cancelled/.test(e.code))m.textContent='Sign in did not work ('+e.code+').'})},'Sign in with Google'))};
+$('auth').onclick=()=>{const b=el('button',{className:'main wide',disabled:true},'Getting ready…'),m=el('p',{role:'alert',className:'err'});
+  b.onclick=()=>F.signInWithPopup(auth,new F.GoogleAuthProvider()).catch(e=>{if(!/closed-by-user|cancelled/.test(e.code))m.textContent='Sign in did not work ('+e.code+').'});
+  open(xBtn(),el('h2',{},'Owner sign in'),el('p',{},'Only the person who approves changes needs to sign in. Everyone else can look around and suggest changes without an account.'),m,b);
+  library().then(()=>{b.disabled=false;b.textContent='Sign in with Google'},()=>{b.textContent='Sign in with Google';m.textContent='Google sign in could not load. Check your connection, then close this and try again.'})};
 let stop=null;
-function onUser(u){stop?.();stop=null;if(!u){owner=false;requests=[];$('auth').hidden=false;if(base)refresh();return}
+function onUser(u){stop?.();stop=null;if(!u){owner=false;requests=[];keep(OWNER,'');$('auth').hidden=false;if(base)refresh();return}
   stop=F.onSnapshot(F.query(F.collection(db,'requests'),F.orderBy('at')),s=>{
-    const fresh=!owner;owner=true;$('auth').hidden=true;
+    const fresh=!owner;owner=true;keep(OWNER,'1');$('auth').hidden=true;
     requests=s.docs.flatMap(d=>{try{const v=d.data();return[{id:d.id,from:clean(v.from),ops:safeOps(JSON.parse(v.ops)),when:v.at?.toDate()}]}catch{return[]}});
     if(fresh&&dlg.open)dlg.close();if(base)refresh()},
    ()=>{owner=false;F.signOut(auth);open(xBtn(),el('h2',{},'This account cannot approve changes'),el('p',{},'You are signed out again. You can still suggest changes without signing in.'))})}
-(async()=>{
-  try{seed=await fetch('tree.json?t='+Date.now()).then(r=>{if(!r.ok)throw 0;return r.json()})}catch{}
-  const late=setTimeout(()=>{if(!base&&seed)begin(seed)},6000);
-  try{const [a,b,c]=await Promise.all(['app','firestore','auth'].map(m=>import(FB+`firebase-${m}.js`)));F={...a,...b,...c};
-    const app=F.initializeApp(CONFIG);db=F.getFirestore(app);auth=F.getAuth(app);
-    F.onSnapshot(F.doc(db,'tree','main'),{includeMetadataChanges:true},s=>{if(!s.exists()&&s.metadata.fromCache)return;clearTimeout(late);live=true;
-      let t=seed;if(s.exists())try{t=JSON.parse(s.data().json)}catch{}if(!t||JSON.stringify(t)===JSON.stringify(base))return base&&refresh();begin(t)},()=>{live=false;if(!base&&seed)begin(seed)});
-    F.onAuthStateChanged(auth,onUser);$('auth').hidden=false}
-  catch{if(!base&&seed)begin(seed)}
-  if(!seed&&!F){$('list').hidden=false;$('list').textContent='The family tree could not load. Please refresh the page.'}
-})();
+const OWNER='morrow-owner',SEEN='morrow-tree',keep=(k,v)=>{try{localStorage.setItem(k,v)}catch{}},kept=k=>{try{return localStorage.getItem(k)}catch{return null}};
+let loading=null;
+function library(){return loading??=(async()=>{const parts=await Promise.all(['app','firestore','auth'].map(m=>import(FB+`firebase-${m}.js`)));F=Object.assign({},...parts);
+  const app=F.initializeApp(CONFIG);db=F.getFirestore(app);auth=F.getAuth(app);
+  F.onSnapshot(F.doc(db,'tree','main'),s=>{if(!s.exists())return;try{arrived(JSON.parse(s.data().json))}catch{}},()=>{});
+  F.onAuthStateChanged(auth,onUser)})().catch(e=>{loading=null;throw e})}
+function arrived(t){live=true;keep(SEEN,JSON.stringify(t));begin(t)}
+/* Show the last tree seen on this device at once, then swap in anything newer. */
+const original=fetch('tree.json').then(r=>{if(!r.ok)throw 0;return r.json()}).then(t=>seed=t);original.catch(()=>{});
+const check=()=>latest().then(async t=>arrived(t||await original));
+try{const t=JSON.parse(kept(SEEN));if(t&&t.id&&t.name)begin(t)}catch{}
+const wait=setTimeout(()=>original.then(t=>{if(!base)begin(t)},()=>{}),1500);
+check().then(()=>clearTimeout(wait),()=>original.then(t=>{if(!base)begin(t)},()=>{if(!base){$('list').hidden=false;$('list').textContent='The family tree could not load. Please refresh the page.'}}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!owner)check().catch(()=>{})});
+if(kept(OWNER)){$('auth').hidden=true;library().catch(()=>{$('auth').hidden=false})}
 </script>
 </body>
 </html>
