@@ -42,7 +42,7 @@ dialog:focus{outline:0}dialog p{margin:8px 0}.about p{margin:4px 0}.about{margin
 .x{position:absolute;top:14px;right:14px;width:44px;padding:0;font-size:26px;line-height:1;border-color:transparent}
 main .p.req{outline:4px solid #d0181b;outline-offset:1px}main .p.req::after{content:'!';position:absolute;top:-15px;right:-13px;width:26px;height:26px;border-radius:13px;background:#d0181b;color:#fff;font-size:18px;line-height:26px;text-align:center}main .row .p.req{position:relative}main .row .p.req::after{top:7px;right:10px}
 .note{border:2px solid #d0181b;border-radius:12px;padding:10px 14px 14px;margin:14px 0;background:#fff5f4}.note .btns{margin-top:10px}.note ul{margin:4px 0}.past{border-top:1px solid var(--line);padding:10px 0}
-button:disabled:not(.wide){opacity:.6;cursor:default}#auth{font-weight:500}
+button:disabled:not(.wide){opacity:.6;cursor:default}#auth{font-weight:500}#auth span:last-child{display:inline-block}
 .who{border-top:1px solid var(--line);margin-top:22px;padding-top:4px}.who p{margin:0 0 6px}
 .kids{display:grid;gap:8px}.wide{width:100%;margin-top:20px;min-height:50px}.wide:disabled{background:#e3e9e6;border-color:#e3e9e6;color:#5a6b63;cursor:default}
 .plain{border-color:transparent;background:none;padding:6px 0;margin-top:6px}.plain.bad{border-color:transparent;font-weight:500;display:block;margin:10px auto 0}.err{color:#9a2a12}
@@ -50,7 +50,14 @@ input::placeholder{color:#64756d;opacity:1} .soft{color:var(--soft)} label{displ
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px} .links{display:flex;flex-wrap:wrap;gap:6px}
 dialog ul{padding-left:20px}
 textarea{width:100%;height:90px;font:14px monospace}
-@media(max-width:600px){header{padding:12px 14px}.tools{width:100%}#find{flex:1 1 100%;width:auto}#zf{display:none}}
+@media(max-width:600px){header{padding:12px 14px}.tools{width:100%}#find{flex:1 1 100%;width:auto}#zf{display:none}#auth .long{display:none}#auth span:last-child::first-letter{text-transform:uppercase}}
+/* Phone held sideways: one slim row on top, and a slim bar below. */
+@media(max-height:500px) and (orientation:landscape){
+#auth span:last-child::first-letter{text-transform:uppercase}
+header{flex-wrap:nowrap;padding:6px 14px;gap:12px}header h1{font-size:20px;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{flex:1 0 auto;flex-wrap:nowrap;justify-content:flex-end;gap:6px;width:auto}.tools button,.tools input{min-height:36px;height:36px;padding:2px 11px;font-size:16px;white-space:nowrap}#find{flex:0 1 150px;width:130px;min-width:90px}
+#auth .long{display:none}#bar{padding:4px 14px;font-size:16px;flex-wrap:nowrap}#bar button{min-height:36px;padding:2px 12px;white-space:nowrap}#list{padding-top:4px}dialog{max-height:94dvh;padding:18px 22px}}
+@media(max-height:500px) and (orientation:landscape) and (pointer:coarse){#zoom{display:none!important}}
 @media print{header .tools,#bar,.fold{display:none!important}body{height:auto}main{overflow:visible}}
 /* The orchard look. */
 [data-look] main{background-repeat:no-repeat;background-position:bottom center;background-size:max(100%,1000px) auto}
@@ -67,7 +74,7 @@ textarea{width:100%;height:90px;font:14px monospace}
 <header><h1>The Morrow Family Tree</h1>
 <div class="tools"><input id="find" type="search" placeholder="Find a name" aria-label="Find a name">
 <button id="next" hidden></button><button id="vChart">Chart</button><button id="vList">List</button>
-<span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span><button id="auth" hidden>Owner sign in</button></div></header>
+<span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span><button id="auth" hidden aria-label="Owner sign in"><span class="long">Owner </span><span>sign in</span></button></div></header>
 <main id="main" tabindex="-1"><div id="stage"><div id="chart"></div></div><div id="list"></div></main>
 <div id="bar" role="status" hidden></div>
 <dialog id="dlg" tabindex="-1"></dialog>
@@ -153,12 +160,13 @@ function draw(ch){shadeFamilies();
 /* Scales the chart about a point on the screen (the middle, unless fingers or the pointer say otherwise), so that point stays put. */
 function setZoom(z,px,py,hold){const m=$('main'),b=m.getBoundingClientRect(),x=px===undefined?m.clientWidth/2:px-b.left,y=py===undefined?m.clientHeight/2:py-b.top,old=zoom,
     cx=hold?hold.x:(m.scrollLeft+x)/old,cy=hold?hold.y:(m.scrollTop+y)/old;
-  zoom=Math.min(2.5,Math.max(innerWidth<700?.2:Math.min(.12,m.clientWidth/size[0]),z));
+  zoom=Math.min(2.5,Math.max(small()?.2:Math.min(.12,m.clientWidth/size[0]),z));
   $('chart').style.cssText=`width:${size[0]}px;height:${size[1]}px;transform:scale(${zoom})`;Object.assign($('stage').style,{width:size[0]*zoom+'px',height:size[1]*zoom+'px'});
   if(hold||zoom!==old){m.scrollLeft=cx*zoom-x;m.scrollTop=cy*zoom-y}}
+const small=()=>innerWidth<700||innerHeight<500;
 const fit=()=>setZoom(Math.min(1,$('main').clientWidth/size[0]));
 /* A readable size to start from, with the top of the tree in view. */
-function startChart(){setZoom(innerWidth<700?.6:Math.max(.55,Math.min(1,$('main').clientWidth/size[0])));center(tree.id);$('main').scrollTop=0}
+function startChart(){setZoom(small()?.6:Math.max(.55,Math.min(1,$('main').clientWidth/size[0])));center(tree.id);$('main').scrollTop=0}
 {const m=$('main'),gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);let pinch=null,g0=1;
   const on=()=>view==='chart';
   const mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
