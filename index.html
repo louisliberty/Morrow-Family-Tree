@@ -1,8 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-look="orchard">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#3f5a33">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>The Morrow Family Tree</title>
@@ -51,7 +52,7 @@ dialog ul{padding-left:20px}
 textarea{width:100%;height:90px;font:14px monospace}
 @media(max-width:600px){header{padding:12px 14px}.tools{width:100%}#find{flex:1 1 100%;width:auto}}
 @media print{header .tools,#bar,.fold{display:none!important}body{height:auto}main{overflow:visible}}
-/* Looks: chosen with ?look=orchard, forest or autumn. */
+/* The orchard look. */
 [data-look] main{background-repeat:no-repeat;background-position:bottom center;background-size:max(100%,1000px) auto}
 [data-look] header{border-bottom:0;box-shadow:0 2px 10px #0003;z-index:2} [data-look] .p{border-radius:18px 6px;border-width:3px;box-shadow:0 2px 5px #0003}
 [data-look] #chart .p{border-width:4px}[data-look] .hit{box-shadow:0 0 0 3px #ff9ccb}[data-look] .hit.now{box-shadow:0 0 0 6px #e0007a}
@@ -59,10 +60,6 @@ textarea{width:100%;height:90px;font:14px monospace}
 [data-look]{--leaf:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M29 3C15 2 4 8 5 21c.1 1.500.4 2.800.9 4L2.500 28.500l2 2L8 27c9 3 20-3 21-24zM9 23C12 16 17 12 23 9 18 14 13 18 9 23z'/%3E%3C/svg%3E")}
 [data-look=orchard]{--ground:#dbe6c4;--line:#8c7a55;--soft:#46543a} [data-look=orchard] main{background-image:url(look-orchard.svg),linear-gradient(#e6eed2,#cfdfb2)}
 [data-look=orchard] header{background:#3f5a33} [data-look=orchard] header h1{color:#fdf8e8}
-[data-look=forest]{--ground:#33553f;--line:#b89566} [data-look=forest] main{background-image:url(look-forest.svg),linear-gradient(#3f654c,#2f5140)} [data-look=forest] main>#list>.soft{color:#eef3e4}
-[data-look=forest] header{background:#1f3a2b} [data-look=forest] header h1{color:#f3e6c8}
-[data-look=autumn]{--ground:#f6dfb2;--line:#a2713f;--soft:#5e4630} [data-look=autumn] main{background-image:url(look-autumn.svg),linear-gradient(#fbecca,#f3d398)}
-[data-look=autumn] header{background:#6e3a1f} [data-look=autumn] header h1{color:#ffefd0}
 [data-look] header button[aria-pressed=true]{background:#e2b65a;border-color:#e2b65a;color:#2a1d0c}
 </style>
 </head>
@@ -79,10 +76,8 @@ textarea{width:100%;height:90px;font:14px monospace}
 const FB='https://www.gstatic.com/firebasejs/13.5.1/';
 /* These values identify the project and are meant to be public. The Firestore rules (see firestore.rules) decide who can change what. */
 const CONFIG={apiKey:'AIzaSyCTiFz222I_BrrUBWczOMLJ-Wa_CIaeQfU',authDomain:'morrow-family-tree.firebaseapp.com',projectId:'morrow-family-tree',storageBucket:'morrow-family-tree.firebasestorage.app',messagingSenderId:'1092458801974',appId:'1:1092458801974:web:f5472e485ff158a130e197'};
-const COLORS=[['#8A4B1F','#F6E3D3'],['#1F5F8A','#D8E8F3'],['#7A3E6E','#F0DDEB'],['#1F5C46','#D7EADF'],['#9A3412','#FBDDD0'],['#4A4E8C','#E0E1F3'],['#6B5A12','#EFE8C6']];
-const LOOKS={orchard:{line:'#6b4a2c',paper:'#fffdf3'},forest:{line:'#c39a63',paper:'#fffaf0'},autumn:{line:'#7a4a26',paper:'#fffaf0'}};
-const lookName=new URLSearchParams(location.search).get('look'),look=LOOKS[lookName];
-if(look){document.documentElement.dataset.look=lookName;[['#6B4226'],['#2B5F7A'],['#74406A'],['#2F6339'],['#A5432A'],['#4B4F86'],['#7A5E0C']].forEach((c,i)=>COLORS[i]=c)}
+const COLORS=[['#6B4226'],['#2B5F7A'],['#74406A'],['#2F6339'],['#A5432A'],['#4B4F86'],['#7A5E0C']];
+const look={line:'#6b4a2c',paper:'#fffdf3'};
 const $=s=>document.getElementById(s),KEY='morrow-draft';
 const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const k in props)k.startsWith('aria')||k==='for'?e.setAttribute(k,props[k]):e[k]=props[k];e.append(...kids);return e};
 const store={get(){try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}},set(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch{}}};
