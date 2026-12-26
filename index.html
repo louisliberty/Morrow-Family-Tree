@@ -53,13 +53,16 @@ dialog ul{padding-left:20px}
 textarea{width:100%;height:90px;font:14px monospace}
 @media(max-width:600px){header{padding:12px 14px}.tools{width:100%}#find{flex:1 1 100%;width:auto}#zf{display:none}#auth .long{display:none}#auth span:last-child::first-letter{text-transform:uppercase}}
 /* Phone held sideways: one slim row on top, and a slim bar below. */
-@media(max-height:500px) and (orientation:landscape){
+#dock{position:relative;height:0;z-index:2}#dock button{position:absolute;right:18px;bottom:22px;min-height:50px;padding:8px 20px;border-radius:25px;background:#e2b65a;border:2px solid #6b4a2c;color:#2a1d0c;box-shadow:0 3px 10px #0005}
+select{font:inherit;color:inherit;width:100%;min-height:44px;border-radius:10px;border:1px solid #7d9388;background:#fff;padding:6px 12px}select:focus-visible{outline:3px solid #d98a1f;outline-offset:2px}
+fieldset{border:0;padding:0;margin:14px 0 0}legend{font-weight:700;padding:0;margin-bottom:4px}.pick{display:flex;gap:8px}.pick label{flex:1;margin:0;font-weight:500;display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid #7d9388;border-radius:10px;padding:6px 12px}.pick label:has(:checked){background:#e9f0dc;border-color:#3f5a33;box-shadow:inset 0 0 0 1px #3f5a33;font-weight:700}.pick input{width:20px;height:20px;min-height:0;margin:0;flex:none;accent-color:#3f5a33}
+@media(max-height:500px) and (orientation:landscape){#dock button{min-height:40px;bottom:12px;right:14px;padding:4px 14px;font-size:16px}
 #auth span:last-child::first-letter{text-transform:uppercase}
 header{flex-wrap:nowrap;padding:6px 14px;gap:12px}header h1{font-size:20px;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tools{flex:1 0 auto;flex-wrap:nowrap;justify-content:flex-end;gap:6px;width:auto}.tools button,.tools input{min-height:36px;height:36px;padding:2px 11px;font-size:16px;white-space:nowrap}#find{flex:0 1 150px;width:130px;min-width:90px}
 #auth .long{display:none}#bar{padding:4px 14px;font-size:16px;flex-wrap:nowrap}#bar button{min-height:36px;padding:2px 12px;white-space:nowrap}#list{padding-top:4px}dialog{max-height:94dvh;padding:18px 22px}}
 @media(max-height:500px) and (orientation:landscape) and (pointer:coarse){#zoom{display:none!important}}
-@media print{header .tools,#bar,.fold{display:none!important}body{height:auto}main{overflow:visible}}
+@media print{header .tools,#bar,#dock,.fold{display:none!important}body{height:auto}main{overflow:visible}}
 /* The orchard look. */
 [data-look] main{background-repeat:no-repeat;background-position:bottom center;background-size:max(100%,1000px) auto}
 [data-look] header{border-bottom:0;box-shadow:0 2px 10px #0003;z-index:2} [data-look] .p{border-radius:18px 6px;border-width:3px;box-shadow:0 2px 5px #0003}
@@ -77,6 +80,7 @@ header{flex-wrap:nowrap;padding:6px 14px;gap:12px}header h1{font-size:20px;flex:
 <button id="next" hidden></button><button id="vChart">Chart</button><button id="vList">List</button>
 <span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span><button id="auth" aria-label="Owner sign in"><span class="long">Owner </span><span>sign in</span></button></div></header>
 <main id="main" tabindex="-1"><div id="stage"><div id="chart"></div></div><div id="list"></div></main>
+<div id="dock"><button id="addNew">+ Add a person</button></div>
 <div id="bar" role="status" hidden></div>
 <dialog id="dlg" tabindex="-1"></dialog>
 <script type="module">
@@ -143,7 +147,7 @@ function foldBtn(n){let c=-1;walk(n,()=>c++);const shut=folded.has(n.id);
 const kidsOf=n=>folded.has(n.id)?[]:n.children||[];
 let size=[0,0];
 function draw(ch){shadeFamilies();
-  $('stage').hidden=$('zoom').hidden=view!=='chart';$('main').classList.toggle('charting',view==='chart');$('list').hidden=view!=='list';
+  $('stage').hidden=$('zoom').hidden=view!=='chart';$('main').classList.toggle('charting',view==='chart');$('list').hidden=view!=='list';$('dock').hidden=!!review;
   $('vChart').setAttribute('aria-pressed',view==='chart');$('vList').setAttribute('aria-pressed',view==='list');
   $('chart').replaceChildren();$('list').replaceChildren();
   if(view==='list'){const li=(n,d,b)=>{const row=el('div',{className:'row'},person(n,d,b,ch));if(n.children)row.append(foldBtn(n));
@@ -220,6 +224,24 @@ function show(id){const f=find(tree,id);if(!f)return;const{n,p}=f;dirty=false;
       el('label',{for:'fn'},'Name'),name,el('label',{for:'fs'},'Spouse or partner'),sp,el('label',{for:'fk'},'Add a child'),kids,more,...(who?who.nodes:[]),msg,save),
     p?el('button',{type:'button',className:'plain bad',onclick:()=>removeDialog(n)},`Remove ${n.name} from the tree`):null);
   dlg.focus()}
+/* Adding someone new: say who they are, then who on the tree they belong to. */
+function addDialog(){const people=[];walk(tree,(n,p)=>people.push({n,text:label(n)+(p?` (child of ${p.name})`:'')}));people.sort((a,b)=>a.text.localeCompare(b.text));
+  const name=el('input',{id:'an',maxLength:80,autocomplete:'off'}),sel=el('select',{id:'ap'}),sp=el('input',{id:'as',maxLength:80,autocomplete:'off'}),who=whoField(),msg=el('p',{role:'alert',className:'err'}),save=el('button',{className:'main wide'},owner?'Add to the tree':'Send for approval'),
+    kid=el('input',{type:'radio',name:'rel',checked:true}),mate=el('input',{type:'radio',name:'rel'}),ask=el('label',{for:'ap'}),note=el('p',{className:'soft'}),spBox=el('div',{},el('label',{for:'as'},'Their spouse or partner (optional)'),sp);
+  const fill=()=>{const old=sel.value,list=mate.checked?people.filter(x=>!x.n.spouse):people;sel.replaceChildren(el('option',{value:''},'Choose someone'),...list.map(x=>el('option',{value:x.n.id},x.text)));sel.value=list.some(x=>x.n.id===old)?old:'';
+    ask.textContent=mate.checked?'Whose spouse or partner are they?':'Who is their parent?';spBox.hidden=mate.checked;note.textContent=mate.checked?'People who already have one listed are not shown. Tap their name on the tree to change it.':'Choose the parent who is on the tree.'};
+  kid.onchange=mate.onchange=fill;fill();
+  const wrong=(t,e)=>{msg.textContent=t;e.focus()};
+  open(xBtn(),el('h2',{},'Add a person'),el('form',{noValidate:true,oninput:()=>{dirty=!!clean(name.value);msg.textContent=''},onsubmit:async e=>{e.preventDefault();
+      if(!clean(name.value))return wrong('Please enter their name.',name);if(!sel.value)return wrong(mate.checked?'Please choose whose spouse or partner they are.':'Please choose their parent.',sel);
+      if(who&&!clean(who.input.value))return wrong('Please enter your name, so we know who sent this.',who.input);
+      const f=find(tree,sel.value);if(!f)return wrong('That person is no longer on the tree. Please choose again.',sel);
+      const id='n'+Date.now().toString(36)+Math.random().toString(36).slice(2,8),at=mate.checked?f.n.id:id;folded.clear();
+      if(await send([mate.checked?{t:'set',id:f.n.id,name:f.n.name,spouse:clean(name.value)}:{t:'add',id,to:f.n.id,name:clean(name.value),spouse:clean(sp.value)}],who,save,msg)){
+        const see=()=>{if(view==='chart'&&zoom<.6)setZoom(.8);center(at)};see();setTimeout(see,600)}}},
+    el('label',{for:'an'},'Their name'),name,el('fieldset',{},el('legend',{},'How are they related?'),el('div',{className:'pick'},el('label',{},kid,'Child'),el('label',{},mate,'Spouse or partner'))),
+    ask,sel,note,spBox,...(who?who.nodes:[]),msg,save));dlg.focus()}
+$('addNew').onclick=addDialog;
 function removeDialog(n){let c=-1;walk(n,()=>c++);const who=whoField(),msg=el('p',{role:'alert',className:'err'}),go=el('button',{className:'bad'},owner?'Remove':'Ask to remove');
   go.onclick=()=>{if(who&&!clean(who.input.value)){msg.textContent='Please enter your name, so we know who sent this.';return who.input.focus()}send([{t:'del',id:n.id}],who,go,msg)};
   open(el('h2',{},`Remove ${n.name}?`),el('p',{},c?`This also removes ${many(c,'descendant')} below them.`:'They have no descendants on the tree.'),
@@ -242,9 +264,9 @@ async function latest(){const res=await slow(fetch(`${API}${DOCS}/tree/main?key=
   if(res.status===404)return null;if(!res.ok)throw new Error('refused');return JSON.parse((await res.json()).fields.json.stringValue)}
 /* The owner's edits go straight onto the tree. Everyone else's become a request. */
 async function send(list,who,button,msg){const was=button.textContent;button.disabled=true;button.textContent=owner?'Saving…':'Sending…';msg.textContent='';
-  try{if(owner){await commit(list,'You: ');dirty=false;dlg.close();return}
+  try{if(owner){await commit(list,'You: ');dirty=false;dlg.close();return true}
     const from=clean(who.input.value);await post(list,from);try{localStorage.setItem(WHO,from)}catch{}
-    ops.push(...list.map(o=>({...o,sent:true})));refresh();thanks(from)}
+    ops.push(...list.map(o=>({...o,sent:true})));refresh();thanks(from);return true}
   catch(e){msg.textContent=owner?'That did not save. Check your connection and try again.':'That did not send. Check your connection and try again.';button.disabled=false;button.textContent=was}}
 const thanks=from=>open(el('h2',{},`Thank you, ${from}!`),el('p',{},'Your change was sent. It will show for everyone once it is approved. There is nothing else you need to do.'),el('div',{className:'btns'},el('button',{className:'main',onclick:()=>dlg.close()},'Done')));
 

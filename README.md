@@ -4,6 +4,7 @@ An interactive family tree at https://louisliberty.github.io/Morrow-Family-Tree/
 
 ## How changes work
 
+- **Add a person** suggests someone new: their name, whether they are a child or a spouse, and of whom.
 - Relatives tap a person, type a change and their own name, then tap **Send for approval**. No account is needed.
 - The owner signs in with **Owner sign in**. People with a request get a red outline; tapping one shows the request with **Approve** and **Decline**.
 - The owner's own edits go live right away. **Past changes** goes back to an earlier version.
