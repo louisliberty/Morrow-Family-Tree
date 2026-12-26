@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap">
 <style>
 :root{--ink:#1b2723;--deep:#17382c;--ground:#f4f8f6;--line:#c5d3cc;--soft:#4d5f57}
-*{box-sizing:border-box}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%;text-size-adjust:100%}button{touch-action:manipulation}#stage{position:relative;overflow:clip}main.charting,main.charting *{touch-action:pan-x pan-y}
 body{margin:0;background:var(--ground);color:var(--ink);font:500 18px/1.4 "Alegreya Sans","Gill Sans",sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column}
 h1,h2{font-family:Alegreya,Georgia,serif;color:var(--deep);line-height:1.1;margin:0}
 h1{font-size:clamp(26px,5vw,40px)} h2{font-size:28px}
@@ -24,7 +24,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #d98a1f;outline-offse
 button[aria-pressed=true]{background:var(--deep);color:#fff}
 input{width:100%} #find{width:190px}
 main{flex:1;overflow:auto;min-height:0;position:relative}
-#chart{position:relative;transform-origin:0 0}
+#chart{position:absolute;left:0;top:0;transform-origin:0 0}
 #chart svg{position:absolute;inset:0;pointer-events:none}
 .p{position:absolute;padding:4px 6px;line-height:1.1;border:2px solid transparent;border-radius:12px;font-size:19px}
 .p small{display:block;font-size:16px;font-weight:500}
@@ -50,7 +50,7 @@ input::placeholder{color:#64756d;opacity:1} .soft{color:var(--soft)} label{displ
 .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px} .links{display:flex;flex-wrap:wrap;gap:6px}
 dialog ul{padding-left:20px}
 textarea{width:100%;height:90px;font:14px monospace}
-@media(max-width:600px){header{padding:12px 14px}.tools{width:100%}#find{flex:1 1 100%;width:auto}}
+@media(max-width:600px){header{padding:12px 14px}.tools{width:100%}#find{flex:1 1 100%;width:auto}#zf{display:none}}
 @media print{header .tools,#bar,.fold{display:none!important}body{height:auto}main{overflow:visible}}
 /* The orchard look. */
 [data-look] main{background-repeat:no-repeat;background-position:bottom center;background-size:max(100%,1000px) auto}
@@ -68,7 +68,7 @@ textarea{width:100%;height:90px;font:14px monospace}
 <div class="tools"><input id="find" type="search" placeholder="Find a name" aria-label="Find a name">
 <button id="next" hidden></button><button id="vChart">Chart</button><button id="vList">List</button>
 <span id="zoom" style="display:flex;gap:8px"><button id="zo" aria-label="Zoom out">−</button><button id="zi" aria-label="Zoom in">+</button><button id="zf">Fit</button></span><button id="auth" hidden>Owner sign in</button></div></header>
-<main id="main" tabindex="-1"><div id="chart"></div><div id="list"></div></main>
+<main id="main" tabindex="-1"><div id="stage"><div id="chart"></div></div><div id="list"></div></main>
 <div id="bar" role="status" hidden></div>
 <dialog id="dlg" tabindex="-1"></dialog>
 <script type="module">
@@ -135,7 +135,7 @@ function foldBtn(n){let c=-1;walk(n,()=>c++);const shut=folded.has(n.id);
 const kidsOf=n=>folded.has(n.id)?[]:n.children||[];
 let size=[0,0];
 function draw(ch){shadeFamilies();
-  $('chart').hidden=$('zoom').hidden=view!=='chart';$('list').hidden=view!=='list';
+  $('stage').hidden=$('zoom').hidden=view!=='chart';$('main').classList.toggle('charting',view==='chart');$('list').hidden=view!=='list';
   $('vChart').setAttribute('aria-pressed',view==='chart');$('vList').setAttribute('aria-pressed',view==='list');
   $('chart').replaceChildren();$('list').replaceChildren();
   if(view==='list'){const li=(n,d,b)=>{const row=el('div',{className:'row'},person(n,d,b,ch));if(n.children)row.append(foldBtn(n));
@@ -150,8 +150,26 @@ function draw(ch){shadeFamilies();
     if(n.children&&d){const f=foldBtn(n);f.style.left=cx-22+'px';f.style.top=y+H+3+'px';$('chart').append(f)}
     return cx};
   put(tree,0,-1);size=[x+24,20+(deep+1)*DY];svg.setAttribute('width',size[0]);svg.setAttribute('height',size[1]);svg.setAttribute('aria-hidden','true');$('chart').prepend(svg);setZoom(zoom);mark()}
-function setZoom(z){zoom=Math.min(1.6,Math.max(.12,z));Object.assign($('chart').style,{width:size[0]+'px',height:size[1]+'px',zoom})}
-const fit=()=>{setZoom(Math.min(1,($('main').clientWidth-4)/size[0]))};
+/* Scales the chart about a point on the screen (the middle, unless fingers or the pointer say otherwise), so that point stays put. */
+function setZoom(z,px,py,hold){const m=$('main'),b=m.getBoundingClientRect(),x=px===undefined?m.clientWidth/2:px-b.left,y=py===undefined?m.clientHeight/2:py-b.top,old=zoom,
+    cx=hold?hold.x:(m.scrollLeft+x)/old,cy=hold?hold.y:(m.scrollTop+y)/old;
+  zoom=Math.min(2.5,Math.max(innerWidth<700?.2:Math.min(.12,m.clientWidth/size[0]),z));
+  $('chart').style.cssText=`width:${size[0]}px;height:${size[1]}px;transform:scale(${zoom})`;Object.assign($('stage').style,{width:size[0]*zoom+'px',height:size[1]*zoom+'px'});
+  if(hold||zoom!==old){m.scrollLeft=cx*zoom-x;m.scrollTop=cy*zoom-y}}
+const fit=()=>setZoom(Math.min(1,$('main').clientWidth/size[0]));
+/* A readable size to start from, with the top of the tree in view. */
+function startChart(){setZoom(innerWidth<700?.6:Math.max(.55,Math.min(1,$('main').clientWidth/size[0])));center(tree.id);$('main').scrollTop=0}
+{const m=$('main'),gap=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);let pinch=null,g0=1;
+  const on=()=>view==='chart';
+  const mid=t=>[(t[0].clientX+t[1].clientX)/2,(t[0].clientY+t[1].clientY)/2];
+  /* The spot between the fingers is remembered once, at the start, so it stays under them for the whole pinch. */
+  m.addEventListener('touchstart',e=>{if(on()&&e.touches.length===2){if(e.cancelable)e.preventDefault();const [x,y]=mid(e.touches),b=m.getBoundingClientRect();
+    pinch={d:gap(e.touches),z:zoom,at:{x:(m.scrollLeft+x-b.left)/zoom,y:(m.scrollTop+y-b.top)/zoom}}}},{passive:false});
+  m.addEventListener('touchmove',e=>{if(!pinch||e.touches.length!==2)return;if(e.cancelable)e.preventDefault();setZoom(pinch.z*gap(e.touches)/pinch.d,...mid(e.touches),pinch.at)},{passive:false});
+  for(const t of['touchend','touchcancel'])m.addEventListener(t,e=>{if(e.touches.length<2)pinch=null});
+  m.addEventListener('wheel',e=>{if(on()&&e.ctrlKey){e.preventDefault();setZoom(zoom*Math.exp(-e.deltaY/120),e.clientX,e.clientY)}},{passive:false});
+  m.addEventListener('gesturestart',e=>{if(on()){e.preventDefault();g0=zoom}});
+  m.addEventListener('gesturechange',e=>{if(on()){e.preventDefault();if(!pinch&&!('ontouchstart'in window))setZoom(g0*e.scale,e.clientX,e.clientY)}})}
 function center(id){const e=document.querySelector(`[data-id="${id}"]`);e?.scrollIntoView({block:'center',inline:'center'});return e}
 /* Whole names rank first, then names that start with the search. Names with those letters elsewhere come last. */
 const norm=t=>' '+t.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
@@ -249,12 +267,12 @@ dlg.addEventListener('click',e=>{if(e.target===dlg&&!dirty)dlg.close()});
 $('find').oninput=()=>{cur=0;if($('find').value.trim()&&folded.size){folded.clear();refresh()}mark();go()};
 $('find').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();nextHit()}};
 $('next').onclick=nextHit;
-$('vChart').onclick=()=>{view='chart';refresh();fit()};$('vList').onclick=()=>{view='list';refresh()};
+$('vChart').onclick=()=>{view='chart';refresh();startChart()};$('vList').onclick=()=>{view='list';refresh()};
 $('zi').onclick=()=>setZoom(zoom*1.25);$('zo').onclick=()=>setZoom(zoom/1.25);$('zf').onclick=fit;
 addEventListener('hashchange',()=>{review=parseLink();refresh()});
 
 function begin(t){const first=!base;base=t;if(!first)return refresh();
-  ops=store.get();review=parseLink();refresh();if(view==='chart'){setZoom(Math.max(.55,Math.min(1,$('main').clientWidth/size[0])));center(tree.id)}
+  ops=store.get();review=parseLink();refresh();if(view==='chart')startChart()
   if(review)linkDialog()}
 $('auth').onclick=()=>{open(xBtn(),el('h2',{},'Owner sign in'),el('p',{},'Only the person who approves changes needs to sign in. Everyone else can look around and suggest changes without an account.'),el('p',{role:'alert',className:'err',id:'authmsg'}),
   el('button',{className:'main wide',onclick:()=>F.signInWithPopup(auth,new F.GoogleAuthProvider()).catch(e=>{const m=$('authmsg');if(m&&!/closed-by-user|cancelled/.test(e.code))m.textContent='Sign in did not work ('+e.code+').'})},'Sign in with Google'))};
